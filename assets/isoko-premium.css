@@ -129,7 +129,9 @@
 .isoko-premium .testimonial-card::before{content:"";flex:none;width:44px;height:33px;margin-bottom:18px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 44 33%22 fill=%22%23236b49%22%3E%3Cpath d=%22M0 33V19C0 8 6 1.500 17 0l1.500 4.500C12.500 6.500 9.500 10 9.500 15H18v18zM25 33V19C25 8 31 1.500 42 0l1.500 4.500C37.500 6.500 34.500 10 34.500 15H43v18z%22/%3E%3C/svg%3E") left center/contain no-repeat}
 .isoko-premium .testimonial-quote{margin:0 0 26px;font-size:1.12rem;line-height:1.65;color:var(--ink)!important;overflow-wrap:anywhere}
 .isoko-premium .testimonial-person{display:flex;flex-direction:row;align-items:center;gap:14px;margin-top:auto;padding-top:20px;border-top:1px solid var(--card-leaf-line)}
-.isoko-premium .testimonial-person .testimonial-photo{flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--green);color:#fff;font-weight:700;font-size:1.15rem;letter-spacing:.02em}
+.isoko-premium .testimonial-person .testimonial-photo{flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;overflow:hidden;background:#fff;color:var(--green2)}
+.isoko-premium .testimonial-photo.is-empty{border:2px solid var(--green2)}
+.isoko-premium .testimonial-photo svg{width:36px;height:36px}
 .isoko-premium .testimonial-photo img{width:100%;height:100%;object-fit:cover}
 .isoko-premium .testimonial-photo.is-logo img{width:auto;height:auto;max-width:none}
 .isoko-premium .testimonial-name{min-width:0;overflow-wrap:anywhere}

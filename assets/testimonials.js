@@ -38,9 +38,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         photo.style.background = pic.back || '#fff';
         img.style.height = across + 'px'; img.style.width = across * pic.shape + 'px';
       }
-    } else { // no picture, so show the first letters of the name
-      const names = item.name.trim().split(/\s+/);
-      photo.textContent = [names[0], names.length > 1 ? names[names.length - 1] : ''].map(n => [...n][0] || '').join('').toUpperCase();
+    } else { // no picture, so show a contact icon
+      photo.classList.add('is-empty');
+      photo.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M12 14c-4.700 0-8 2.600-8 6v.5h16V20c0-3.400-3.300-6-8-6z"/></svg>';
     }
     const who = add(person, 'span', 'testimonial-name');
     add(who, 'strong', '', item.name);
