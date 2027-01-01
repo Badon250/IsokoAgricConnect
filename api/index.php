@@ -47,6 +47,7 @@ function handle(): array {
             return ['article' => $x, 'more' => q(ARTICLE . LIVE . ' AND id<>? ORDER BY category=? DESC,published_at DESC LIMIT 6', [$x['id'], $x['category']])->fetchAll()];
         case 'GET public_comments': return ['comments' => q("SELECT name,comment,DATE_FORMAT(created_at,'%e %b %Y') AS created_at FROM article_comments WHERE article_id=? AND status='approved' ORDER BY id", [(int) wanted('article_id')])->fetchAll()];
         case 'GET public_testimonials': return ['testimonials' => q("SELECT name,role,quote,photo FROM testimonials WHERE status='published' ORDER BY featured DESC,sort_order,id DESC LIMIT 30")->fetchAll()];
+        case 'GET public_partners': return ['partners' => q("SELECT name,logo,website FROM partners WHERE status='published' ORDER BY sort_order,id LIMIT 40")->fetchAll()];
         case 'GET public_content': return ['content' => q('SELECT page_key,section_key,field_key,field_type,field_value FROM site_content')->fetchAll()];
         case 'GET public_categories': return ['categories' => q('SELECT slug,title,caption,image FROM content_categories WHERE content_type=? ORDER BY sort_order', [wanted('type')])->fetchAll()];
         case 'GET settings_public': return ['ga4_measurement_id' => setting('ga4_measurement_id')];

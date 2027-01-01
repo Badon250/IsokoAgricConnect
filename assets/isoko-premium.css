@@ -288,7 +288,7 @@
 .isoko-premium .partner-types p{color:var(--muted);margin:0}
 .isoko-premium .partner-strip{overflow:hidden;margin-top:48px;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .isoko-premium .partner-track{display:flex;width:max-content;animation:partner-slide 32s linear infinite}
-.isoko-premium .partner-strip:hover .partner-track{animation-play-state:paused}
+.isoko-premium .partner-strip:hover .partner-track,.isoko-premium .partner-strip:focus-within .partner-track{animation-play-state:paused}
 .isoko-premium .partner-set{display:flex;flex:none;gap:20px;padding-right:20px}
 .isoko-premium .partner-logo{width:200px;height:96px;flex:none;display:grid;place-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
 .isoko-premium .partner-logo img{max-width:100%;max-height:60px;object-fit:contain}
@@ -316,7 +316,7 @@
 @keyframes settle{from{transform:scale(1.07)}}
 @media(max-width:991.98px){.isoko-premium .partner-types{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px}}
 @media(max-width:575.98px){.isoko-premium .partner-types{grid-template-columns:minmax(0,1fr);gap:22px}.isoko-premium .partner-types li{display:grid;grid-template-columns:44px minmax(0,1fr)}.isoko-premium .partner-types .ico{grid-row:1/3}.isoko-premium .partner-logo{width:160px;height:80px}}
-@media(prefers-reduced-motion:reduce){.isoko-premium .partner-strip{-webkit-mask:none;mask:none}.isoko-premium .partner-track{width:auto}.isoko-premium .partner-set{flex:1;flex-wrap:wrap}.isoko-premium .partner-set[aria-hidden]{display:none}}
+@media(prefers-reduced-motion:reduce){.isoko-premium .partner-strip{-webkit-mask:none;mask:none}.isoko-premium .partner-track{width:auto}.isoko-premium .partner-set{flex:1;flex-wrap:wrap}.isoko-premium .partner-set[aria-hidden],.isoko-premium .partner-logo[aria-hidden]{display:none}}
 
 /* ---------- Card colours (logo green and sun gold). Change them here. ---------- */
 .isoko-premium{--card-leaf:#d9e9ce;--card-leaf-line:#b3cfa3;--card-sun:#ffefc0;--card-sun-line:#ecce7c;--card-deep:#1e5b40;--card-deep-line:#3b7d5d;--card-text:#3d4c43}

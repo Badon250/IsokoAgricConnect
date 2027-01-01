@@ -10,9 +10,9 @@ ini_set('display_errors', '0');
 // Change a role here and both the menu and the server follow it.
 const ROLES = [
     'super_admin' => ['label' => 'Administrator', 'about' => 'Full access, including the team, roles, settings and activity log.',
-        'can' => ['overview' => 'w', 'enquiries' => 'w', 'messages' => 'w', 'products' => 'w', 'articles' => 'w', 'comments' => 'w', 'testimonials' => 'w', 'website' => 'w', 'team' => 'w', 'settings' => 'w', 'activity' => 'r']],
-    'editor' => ['label' => 'Content editor', 'about' => 'Products, articles, comments, testimonials and website text. Cannot see enquiries or messages.',
-        'can' => ['overview' => 'r', 'products' => 'w', 'articles' => 'w', 'comments' => 'w', 'testimonials' => 'w', 'website' => 'w']],
+        'can' => ['overview' => 'w', 'enquiries' => 'w', 'messages' => 'w', 'products' => 'w', 'articles' => 'w', 'comments' => 'w', 'testimonials' => 'w', 'partners' => 'w', 'website' => 'w', 'team' => 'w', 'settings' => 'w', 'activity' => 'r']],
+    'editor' => ['label' => 'Content editor', 'about' => 'Products, articles, comments, testimonials, partner logos and website text. Cannot see enquiries or messages.',
+        'can' => ['overview' => 'r', 'products' => 'w', 'articles' => 'w', 'comments' => 'w', 'testimonials' => 'w', 'partners' => 'w', 'website' => 'w']],
     'marketplace_manager' => ['label' => 'Marketplace manager', 'about' => 'Products and the enquiries about them.',
         'can' => ['overview' => 'r', 'products' => 'w', 'enquiries' => 'w']],
     'enquiries_manager' => ['label' => 'Enquiries manager', 'about' => 'Product enquiries and contact messages only.',
@@ -61,7 +61,7 @@ function one(string $sql, array $args = []): mixed { return q($sql, $args)->fetc
 // Creates the tables the first time the website runs on an empty database. Safe to repeat: it never changes existing data.
 function ready(): void {
     // The last step below writes this mark, so nobody uses a half-made database.
-    $done = fn() => one("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='settings'") && setting('database_version') === '2';
+    $done = fn() => one("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='settings'") && setting('database_version') === '3';
     if ($done()) return;
     $sql = @file_get_contents(dirname(__DIR__) . '/database/isokoagriconnect.sql');
     if (!$sql) fail('The file database/isokoagriconnect.sql is missing. Upload the website package again.', 503);
@@ -71,7 +71,7 @@ function ready(): void {
         if ($done()) return;
         foreach (preg_split('~;\s*$~m', preg_replace('~^--.*$~m', '', $sql)) as $part) if (trim($part) !== '') db()->exec($part);
         if (!one("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='articles' AND COLUMN_NAME='image_caption'")) db()->exec('ALTER TABLE articles ADD image_caption VARCHAR(200) NULL AFTER featured_image'); // databases made by an earlier version
-        q("INSERT INTO settings(setting_key,setting_value) VALUES('database_version','2') ON DUPLICATE KEY UPDATE setting_value='2'");
+        q("INSERT INTO settings(setting_key,setting_value) VALUES('database_version','3') ON DUPLICATE KEY UPDATE setting_value='3'");
     } finally { one("SELECT RELEASE_LOCK(CONCAT('isoko-', LEFT(DATABASE(), 50)))"); }
 }
 function setting(string $key): string { return (string) (one('SELECT setting_value FROM settings WHERE setting_key=?', [$key]) ?: ''); }
@@ -146,6 +146,14 @@ function photo(array $in, string $key): ?string {
     if (preg_match('~^(uploads|assets)/[\w./-]+$~', $v) && !str_contains($v, '..')) return $v;
     if (preg_match('~^https://[^\s"\'<>]+$~', $v)) return $v;
     fail('That photo address is not valid.');
+}
+// A partner's website. People often leave out https://, so it is added for them.
+function web_link(array $in, string $key): ?string {
+    $v = text($in, $key, 'Website', 255);
+    if ($v === '') return null;
+    if (!preg_match('~^https?://~i', $v)) $v = 'https://' . $v;
+    if (strlen($v) > 255 || !filter_var($v, FILTER_VALIDATE_URL) || !preg_match('~^https?://[^\s"\'<>@/]+\.[^\s"\'<>]+$~i', $v)) fail('That website address does not look right. For example: www.example.com');
+    return $v;
 }
 function password(array $in, string $key = 'password'): string {
     $v = $in[$key] ?? '';

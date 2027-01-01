@@ -68,7 +68,7 @@ table.list{width:100%;border-collapse:collapse}.list th{padding:11px 18px;text-a
 
 /* Forms */
 label,.lab{display:block;font-weight:600;margin-bottom:6px}.hint{display:block;color:var(--muted);font-size:.9rem;margin-top:5px;font-weight:400}.field{margin-bottom:19px}
-input[type=text],input[type=email],input[type=password],input[type=search],select,textarea{width:100%;min-height:46px;padding:10px 14px;border:1px solid #bccabb;border-radius:11px;background:#fff}textarea{resize:vertical;min-height:110px;display:block}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=search],select,textarea{width:100%;min-height:46px;padding:10px 14px;border:1px solid #bccabb;border-radius:11px;background:#fff}textarea{resize:vertical;min-height:110px;display:block}
 input:focus,select:focus,textarea:focus,.editor:focus{outline:2px solid var(--green2);outline-offset:0;border-color:var(--green2)}
 .err{padding:11px 15px;border-radius:11px;background:var(--red-bg);color:var(--red);font-weight:500;margin-bottom:18px}
 dialog{border:0;padding:0;color:inherit;background:#fff}dialog::backdrop{background:#0c2c1f99}
@@ -78,6 +78,9 @@ dialog.ask{width:min(430px,calc(100% - 32px));border-radius:var(--r);padding:26p
 .facts{display:grid;grid-template-columns:auto 1fr;gap:9px 20px;margin:0 0 22px;padding:18px;border-radius:var(--r);background:var(--tint)}.facts dt{color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .contact{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}
 .pic{display:flex;align-items:center;gap:16px}.pic img,.pic .ph{width:132px;height:96px;border-radius:11px;object-fit:cover;background:var(--leaf);flex:none}.pic .ph{display:grid;place-items:center;color:var(--green2)}.pic div:last-child{display:flex;flex-wrap:wrap;gap:8px}
+/* partner logos are shown whole, not cropped */
+.logos .d-body>.hint{margin:-10px 0 20px}
+.list .main img.fit,.logos .pic img{object-fit:contain;background:#fff;border:1px solid var(--line);padding:4px}
 .roles{display:grid;gap:9px;border:0;padding:0;margin:0 0 19px}.roles label{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;padding:13px 15px;border:1px solid var(--line);border-radius:11px;cursor:pointer}.roles label:has(:checked){background:var(--leaf);border-color:var(--green2)}.roles label span{grid-column:2;font-weight:400;color:#47554c;font-size:.93rem}.roles label:has(:disabled){opacity:.6;cursor:default}
 input[type=radio],input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--green2)}.tick{display:flex;gap:11px;align-items:flex-start;margin-bottom:19px}.tick .hint{margin-top:1px}
 .bar{display:flex;flex-wrap:wrap;gap:3px;padding:5px;border:1px solid #bccabb;border-bottom:0;border-radius:11px 11px 0 0;background:#fafbf8}.editor{min-height:300px;padding:16px 18px;border:1px solid #bccabb;border-radius:0 0 11px 11px;overflow-wrap:anywhere}.editor>:first-child{margin-top:0}.editor p,.editor ul,.editor ol{margin:0 0 1em}.editor h2{margin:1.3em 0 .5em;font-size:1.3rem}.editor img{max-width:100%;height:auto;border-radius:11px}.editor figure{margin:0 0 1em}.editor blockquote{margin:0 0 1em;padding-left:16px;border-left:3px solid var(--gold)}

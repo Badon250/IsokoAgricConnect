@@ -21,6 +21,8 @@ const LISTS = [
         'sql' => 'SELECT t.id,t.name,t.email,t.comment,t.status,t.created_at,a.title AS article_title,a.slug AS article_slug FROM article_comments t JOIN articles a ON a.id=t.article_id', 'order' => 'created_at DESC,id DESC', 'title' => 'name'],
     'testimonials' => ['area' => 'testimonials', 'statuses' => ['pending', 'published', 'rejected'], 'search' => ['name', 'role', 'quote'],
         'sql' => 'SELECT id,name,role,quote,photo AS image,status,created_at FROM testimonials t', 'order' => 'created_at DESC,id DESC', 'title' => 'name'],
+    'partners' => ['area' => 'partners', 'statuses' => ['published', 'draft'], 'search' => ['name', 'website'],
+        'sql' => 'SELECT id,name,logo AS image,website,status,sort_order,created_at FROM partners t', 'order' => 'sort_order,id', 'title' => 'name'],
 ];
 const TABLES = ['comments' => 'article_comments'];
 const PER_PAGE = 25;
@@ -64,6 +66,11 @@ function save_item(string $r, array $in, array $me): int {
     } elseif ($r === 'testimonials') {
         $f = ['name' => text($in, 'name', 'Name', 150, true), 'role' => text($in, 'role', 'Occupation', 150), 'quote' => text($in, 'quote', 'Testimonial', 2000, true),
             'photo' => photo($in, 'image'), 'status' => choice($in, 'status', 'Status', $status)];
+    } elseif ($r === 'partners') {
+        $order = text($in, 'sort_order', 'Order', 3);
+        if (!preg_match('/^\d{0,3}$/', $order)) fail('The order must be a number from 0 to 999.');
+        $f = ['name' => text($in, 'name', 'Partner name', 150, true), 'logo' => photo($in, 'image') ?? fail('Please choose a logo.'),
+            'website' => web_link($in, 'website'), 'sort_order' => (int) $order, 'status' => choice($in, 'status', 'Status', $status)];
     } elseif ($r === 'enquiries' && $id) {
         $f = ['status' => choice($in, 'status', 'Status', $status), 'admin_notes' => text($in, 'admin_notes', 'Notes', 5000)];
     } else fail('This cannot be edited.');
@@ -108,7 +115,7 @@ function website_fields(): array {
 
 function upload(array $me): array {
     $can = ROLES[$me['role']]['can'];
-    if (!array_filter(['products', 'articles', 'testimonials', 'website'], fn($a) => ($can[$a] ?? '') === 'w')) fail('Your role does not allow this.', 403);
+    if (!array_filter(['products', 'articles', 'testimonials', 'partners', 'website'], fn($a) => ($can[$a] ?? '') === 'w')) fail('Your role does not allow this.', 403);
     $f = $_FILES['photo'] ?? null;
     if (!$f || !is_string($f['tmp_name'] ?? null)) fail('No photo was received.');
     if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) fail('The photo could not be uploaded. Try a smaller one.');
