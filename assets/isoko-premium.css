@@ -422,3 +422,9 @@
 @media print{.wa-float,.isoko-premium [data-share]{display:none}}
 @media(min-width:992px){.isoko-premium .hero-partnership .hero-trust-card{right:max(100px,calc((100vw - 1296px)/2))}}
 @media(max-width:575.98px){.isoko-premium .share-row>div{gap:4px}}
+
+/* "Read more": plain text until pointed at, then a filled button. The padding makes it easy to press; the margins keep it lined up with the text. */
+.isoko-premium .knowledge-card .text-link,.isoko-premium .knowledge-article-card .article-read-more{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;margin:auto 0 -10px -16px;border-radius:12px;text-decoration:none;cursor:pointer;transition:background-color .2s,color .2s}
+.isoko-premium .knowledge-card .text-link:hover,.isoko-premium .knowledge-card .text-link:focus-visible,.isoko-premium .knowledge-card .text-link:active,.isoko-premium .knowledge-article-card .article-read-more:hover,.isoko-premium .knowledge-article-card .article-read-more:focus-visible,.isoko-premium .knowledge-article-card .article-read-more:active{background:var(--green);color:#fff}
+.isoko-premium .knowledge-card .text-link:hover .ico{transform:translateX(5px)}
+@media(max-width:600px){.isoko-premium .knowledge-card .text-link,.isoko-premium .knowledge-article-card .article-read-more{padding:0 10px;margin-left:-10px}}
