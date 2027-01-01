@@ -1,0 +1,18 @@
+# Private settings: real passwords must never reach GitHub.
+/config/config.php
+/config/config.local.php
+/isoko-private/
+.env
+.env.*
+!.env.example
+
+# Photos uploaded through the dashboard
+/uploads/*
+!/uploads/.gitkeep
+
+# Backups and logs can contain customer details. Only the empty database structure is kept.
+*.sql
+!/database/isokoagriconnect.sql
+*.zip
+*.log
+*.bak

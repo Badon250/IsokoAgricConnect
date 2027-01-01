@@ -1,0 +1,11 @@
+# Keeps private files from being opened in a browser.
+RewriteEngine On
+
+# Hidden files and folders, such as .git and .env (.well-known is needed for SSL certificates)
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
+# Settings and database folders
+RewriteRule ^(config|database|isoko-private)(/|$) - [F,L,NC]
+
+# Backups, logs and leftover copies, wherever they are
+RewriteRule (\.(sql|log|bak|old|orig|save|swp|zip|tar|gz|rar|7z|ini)|~)$ - [F,L,NC]

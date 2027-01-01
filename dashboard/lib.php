@@ -26,12 +26,15 @@ const ARTICLE_CATEGORIES = ['farming-tips', 'market-insights', 'crop-production-
 class Fail extends Exception {}
 function fail(string $message, int $status = 400): never { throw new Fail($message, $status); }
 
+// Private settings. On Hostinger they live next to public_html, where no browser can reach them. On a computer: config/config.local.php.
 function config(): array {
     static $c = null;
     if ($c === null) {
-        $file = dirname(__DIR__) . '/config/config.php';
-        if (!is_file($file)) fail('The website is not connected to its database yet. Add config/config.php first.', 503);
-        $c = require $file;
+        $site = dirname(__DIR__);
+        $file = dirname($site) . '/isoko-private/config.php';
+        if (!is_file($file)) $file = $site . '/config/config.local.php';
+        if (!is_file($file)) fail('The website is not connected to its database yet. Add the private settings file first: see config/config.example.php.', 503);
+        $c = (require $file) + ['upload_dir' => $site . '/uploads', 'upload_url' => 'uploads'];
     }
     return $c;
 }
@@ -47,7 +50,7 @@ function db(): PDO {
             $pdo->exec("SET time_zone='+02:00'");
         } catch (PDOException $e) {
             error_log('Dashboard database: ' . $e->getMessage());
-            fail('The database could not be reached. Check the three database details in config/config.php.', 503);
+            fail('The database could not be reached. Check the database details in the private settings file.', 503);
         }
     }
     return $pdo;

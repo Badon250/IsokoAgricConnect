@@ -210,13 +210,13 @@ function reset_password(array $in): array {
     return $u;
 }
 
-// First use only: whoever knows the database password from config.php may create the first administrator.
+// First use only: whoever knows the database password from the private settings file may create the first administrator.
 function setup(array $in): array {
     $real = (string) (config()['db_pass'] ?? '');
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
     if (one("SELECT COUNT(*) FROM admins")) fail('The dashboard is already set up. Please sign in.', 403);
     if (one("SELECT COUNT(*) FROM activity_logs WHERE action='setup failed' AND created_at>NOW()-INTERVAL 15 MINUTE AND ip_address=?", [$ip]) >= 5) fail('Too many tries. Please wait 15 minutes, then try again.', 429);
-    if ($real === '' || !is_string($in['db_pass'] ?? null) || !hash_equals($real, $in['db_pass'])) { log_it(null, 'setup failed'); fail('The database password is not the one in config/config.php.', 403); }
+    if ($real === '' || !is_string($in['db_pass'] ?? null) || !hash_equals($real, $in['db_pass'])) { log_it(null, 'setup failed'); fail('The database password is not the one in the private settings file.', 403); }
     $name = text($in, 'name', 'Name', 120, true); $email = email($in); $hash = password_hash(password($in), PASSWORD_DEFAULT);
     q("INSERT INTO admins(name,email,password_hash,role,is_active,last_login) VALUES(?,?,?,'super_admin',1,NOW())", [$name, $email, $hash]);
     $u = q('SELECT * FROM admins WHERE email=?', [$email])->fetch();
