@@ -148,7 +148,7 @@ INSERT IGNORE INTO settings (setting_key,setting_value) VALUES
 ('timezone','Africa/Kigali'),
 ('analytics_retention_days','365'),
 ('email_notifications_enabled','1'),
-('notification_email','isokoagriconnectltd@gmail.com'),
+('notification_email','isokoagriconnect@gmail.com'),
 ('whatsapp_notifications_enabled','0'),
 ('whatsapp_recipient','250788600498');
 
