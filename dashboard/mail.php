@@ -1,5 +1,5 @@
 <?php
-// Sends the dashboard's emails. Uses the mailbox set in config/config.php, or the server's own mail if none is set.
+// Sends the dashboard's emails. Uses the mailbox set in the private settings file, or the server's own mail if none is set.
 declare(strict_types=1);
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'mail.php') { http_response_code(404); exit; }
 
@@ -17,7 +17,7 @@ function send_mail(string $to, string $subject, string $text, string $reply = ''
     if (filter_var($reply, FILTER_VALIDATE_EMAIL)) $head[] = "Reply-To: <$reply>";
     $subject = '=?UTF-8?B?' . base64_encode($subject) . '?='; $body = chunk_split(base64_encode($text));
     if (!$smtp) {
-        if (!@mail($to, $subject, $body, implode("\r\n", $head), '-f' . $from)) throw new RuntimeException('The server did not accept the email. Add a mailbox in config/config.php.');
+        if (!@mail($to, $subject, $body, implode("\r\n", $head), '-f' . $from)) throw new RuntimeException('The server did not accept the email. Add a mailbox in the private settings file.');
         return;
     }
     $host = (string) ($c['smtp_host'] ?? 'smtp.hostinger.com'); $port = (int) ($c['smtp_port'] ?? 465);
