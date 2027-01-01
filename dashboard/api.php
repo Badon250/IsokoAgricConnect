@@ -96,7 +96,7 @@ function reply(string $r, array $in, array $me): array {
     $about = $e ? ($x['product_name'] ?: 'your enquiry') . " ({$x['reference_no']})" : ($x['subject'] ?: 'your message');
     $facts = $e ? ['Reference' => $x['reference_no'], 'Product' => $x['product_name'], 'Quantity' => $x['quantity']] : ['Subject' => $x['subject']];
     try {
-        send_mail($x['email'], preg_replace('~\s+~', ' ', 'Re: ' . $about), mail_design(['title' => 'Our reply to your enquiry', 'hello' => $x['name'], 'text' => $words, 'sign' => $me['name'], 'facts' => $facts, 'quote' => ['You wrote', $x['message']],
+        send_mail($x['email'], preg_replace('~\s+~', ' ', 'Re: ' . $about), mail_design(['title' => 'Our reply to your enquiry', 'hello' => $x['name'], 'text' => $words, 'sign' => true, 'facts' => $facts, 'quote' => ['You wrote', $x['message']],
             'note' => 'You can answer by replying to this email.']), setting('notification_email'), false);
     } catch (RuntimeException $err) { log_it((int) $me['id'], 'reply could not be sent', $r, (int) $x['id'], $err->getMessage()); fail('The reply was not sent. ' . $err->getMessage() . ' Your words are still here, so you can try again.', 502); }
     q('INSERT INTO replies(kind,item_id,admin_name,body) VALUES(?,?,?,?)', [$r, $x['id'], $me['name'], $words]);
@@ -209,7 +209,7 @@ function forgot(array $in): void {
         if (!$u || !isset(ROLES[$u['role']]) || one('SELECT COUNT(*) FROM password_resets WHERE admin_id=? AND created_at>NOW()-INTERVAL 1 HOUR', [$u['id']]) >= 3) return;
         $token = bin2hex(random_bytes(32));
         q('INSERT INTO password_resets(admin_id,token_hash,account_print) VALUES(?,?,?)', [$u['id'], hash('sha256', $token), account_print($u)]);
-        try { send_mail($u['email'], 'Choose a new dashboard password', "Hello {$u['name']},\n\nSomeone asked to reset your IsokoAgriconnect dashboard password. To choose a new one, open this link:\n\n" . site_url() . "/dashboard/#reset/$token\n\nThe link works once and lasts one hour.\n\nIf this was not you, ignore this email. Your password has not changed.\n\nIsokoAgriconnect Ltd"); }
+        try { send_mail($u['email'], 'Choose a new dashboard password', "Hello {$u['name']},\n\nSomeone asked to reset your Isoko Agriconnect dashboard password. To choose a new one, open this link:\n\n" . site_url() . "/dashboard/#reset/$token\n\nThe link works once and lasts one hour.\n\nIf this was not you, ignore this email. Your password has not changed.\n\nIsoko Agriconnect Ltd"); }
         catch (RuntimeException $e) { error_log('Dashboard email: ' . $e->getMessage()); log_it(null, 'password email could not be sent', null, null, $e->getMessage()); }
     };
 }
@@ -231,7 +231,7 @@ function reset_password(array $in): array {
     log_it((int) $u['id'], 'reset own password by email');
     db()->commit(); sign_in($u);
     $later = function () use ($u) {
-        try { send_mail($u['email'], 'Your dashboard password was changed', "Hello {$u['name']},\n\nYour IsokoAgriconnect dashboard password was just changed, and other devices were signed out.\n\nIf this was not you, tell your administrator straight away.\n\nIsokoAgriconnect Ltd"); }
+        try { send_mail($u['email'], 'Your dashboard password was changed', "Hello {$u['name']},\n\nYour Isoko Agriconnect dashboard password was just changed, and other devices were signed out.\n\nIf this was not you, tell your administrator straight away.\n\nIsoko Agriconnect Ltd"); }
         catch (RuntimeException $e) { error_log('Dashboard email: ' . $e->getMessage()); }
     };
     return $u;
