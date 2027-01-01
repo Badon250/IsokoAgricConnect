@@ -15,12 +15,14 @@ const src = p => !p ? '' : /^(https?:|data:)/i.test(p) ? p : '../' + p;
 const thumb = (p, i) => p ? `<img src="${esc(src(p))}" alt="" loading="lazy">` : `<span class="ph">${ico(i)}</span>`;
 const main = (x, title, sub, pic) => `<div class="main">${pic || ''}<div><button class="open" data-open="${x.id}">${esc(title)}</button><span class="sub">${esc(sub)}</span></div></div>`;
 
+const replied = x => +x.replies ? ' <span class="tag good">Replied</span>' : '';
+
 // Each list page: its words, columns and statuses.
 const LISTS = {
   enquiries: { name: 'Enquiries', about: 'Product requests sent from the Marketplace.', st: ['new', 'in_progress', 'completed', 'cancelled'], none: 'No enquiries yet', hint: 'When a visitor asks about a product, it appears here.',
-    cols: ['Customer', 'Product', 'Received', 'Status'], row: x => [main(x, x.name, x.reference_no), esc(x.product_name || KINDS[x.category] || x.category || 'Not given'), `<span class="nowrap muted">${when(x.created_at)}</span>`, tag(x.status)] },
+    cols: ['Customer', 'Product', 'Received', 'Status'], row: x => [main(x, x.name, x.reference_no), esc(x.product_name || KINDS[x.category] || x.category || 'Not given'), `<span class="nowrap muted">${when(x.created_at)}</span>`, tag(x.status) + replied(x)] },
   messages: { name: 'Messages', about: 'Messages sent from the contact form.', st: ['unread', 'read', 'archived'], none: 'No messages yet', hint: 'Messages from your contact form appear here.',
-    cols: ['From', 'Received', 'Status'], row: x => [main(x, x.name, (x.subject ? x.subject + ': ' : '') + x.message), `<span class="nowrap muted">${when(x.created_at)}</span>`, tag(x.status)] },
+    cols: ['From', 'Received', 'Status'], row: x => [main(x, x.name, (x.subject ? x.subject + ': ' : '') + x.message), `<span class="nowrap muted">${when(x.created_at)}</span>`, tag(x.status) + replied(x)] },
   products: { name: 'Products', one: 'product', about: 'What visitors see in the Marketplace.', st: ['published', 'draft', 'archived'], none: 'No products yet', hint: 'Add your first product so buyers have something to ask about.',
     cols: ['Product', 'Category', 'Status'], row: x => [main(x, x.title, x.description, thumb(x.image, 'products')), esc(KINDS[x.category] || x.category), tag(x.status)] },
   articles: { name: 'Articles', one: 'article', about: 'Guides and news in the Knowledge Hub.', st: ['published', 'draft', 'archived'], none: 'No articles yet', hint: 'Write your first farming tip or market update.',
@@ -174,7 +176,7 @@ function drawer(title, body, o = {}) {
   const d = document.createElement('dialog'); d.className = 'drawer' + (o.wide ? ' wide' : ''); d.setAttribute('aria-labelledby', 'd-title');
   d.innerHTML = `<form><div class="d-head"><h2 id="d-title">${esc(title)}</h2><button type="button" class="icon-btn" data-x aria-label="Close">${ico('close')}</button></div><div class="d-body"><p class="err" role="alert" hidden></p>${body}</div>${o.save || o.remove || o.more ? `<div class="d-foot">${o.save ? `<button class="btn" type="submit">${o.save}</button>` : ''}${o.more || ''}${o.remove ? `<button type="button" class="btn danger" data-del>${ico('trash')}Delete</button>` : ''}</div>` : ''}</form>`;
   const form = $('form', d); let dirty = false; form.addEventListener('input', () => dirty = true); d.touch = () => dirty = true;
-  const close = () => { keepToast(); d.close(); d.remove(); }, leave = async () => { if (!dirty || await confirmBox('Close without saving?', 'Your changes will be lost.', 'Close without saving', 'Keep editing')) close(); };
+  const close = () => { keepToast(); d.close(); d.remove(); }, leave = async () => { if ((!dirty && !d.unsent?.()) || await confirmBox('Close without saving?', 'Your changes will be lost.', 'Close without saving', 'Keep editing')) close(); };
   d.addEventListener('cancel', e => { if (e.target !== d) return; e.preventDefault(); leave(); }); $('[data-x]', d).onclick = leave; d.onmousedown = e => { if (e.target === d) leave(); };
   if (o.onSave) onSubmit(form, async v => { await o.onSave(v, d); close(); o.done(o.said || 'Saved.'); }); else form.onsubmit = e => e.preventDefault();
   if (o.remove) $('[data-del]', d).onclick = async () => { if (!await confirmBox('Delete this for good?', o.remove, 'Delete', 'Keep it', true)) return; try { await o.onRemove(); close(); o.done('Deleted.'); } catch (e) { toast(e.message, true); } };
@@ -250,18 +252,36 @@ function photoTools(ed, d) {
   ed.addEventListener('dragend', () => { drag = null; line.hidden = true; });
 }
 const saver = (r, x, done, extra) => ({ save: 'Save', done, said: x.id ? 'Saved.' : 'Added.', onSave: (v, d) => api('save', { ...v, ...(extra ? extra(d) : {}), id: x.id }, { r }), ...(x.id && { remove: 'It will also disappear from the website. This cannot be undone.', onRemove: () => api('delete', { id: x.id }, { r }) }) });
+// Answers a customer by email from inside the enquiry, with the earlier replies above.
+const replyBox = x => `<section class="reply" aria-labelledby="rp-t"><h3 id="rp-t">Reply by email</h3><div data-sent></div><label class="sr" for="rp">Your reply</label><textarea id="rp" rows="6" maxlength="5000" placeholder="Write your answer to ${esc(x.name)}"></textarea><span class="hint">Goes to ${esc(x.email)} in your designed email. “Hello ${esc(x.name)}” and your name are added for you.</span><p class="err" role="alert" hidden></p><button type="button" class="btn" data-send>${ico('send')}Send reply</button></section>`;
+const sentFirst = d => { if (d.unsent?.()) throw Error('You wrote a reply but have not sent it. Press “Send reply”, or clear the reply, and then save.'); return true; };
+function wireReply(d, r, x, done) {
+  const box = $('.reply', d), area = $('textarea', box), b = $('[data-send]', box), err = $('.err', box), list = $('[data-sent]', box);
+  const show = all => { list.innerHTML = all.map(s => `<div class="sent"><p>${esc(s.body)}</p><span>${esc(s.admin_name)}, ${when(s.created_at)}</span></div>`).join(''); };
+  d.unsent = () => area.value.trim(); area.addEventListener('input', e => e.stopPropagation()); // an unsent reply is checked on its own
+  if (+x.replies) api('replies', undefined, { r, id: x.id }).then(o => show(o.replies)).catch(e => { list.innerHTML = `<p class="hint">Earlier replies did not load. ${esc(e.message)}</p>`; });
+  b.onclick = async () => {
+    if (!area.value.trim()) { err.textContent = 'Write your reply first.'; err.hidden = false; return area.focus(); }
+    b.disabled = area.readOnly = true; err.hidden = true; const was = b.innerHTML; b.textContent = 'Sending…';
+    try { const o = await api('reply', { id: x.id, body: area.value }, { r }); area.value = ''; show(o.replies); x.replies = o.replies.length; if (x.status !== o.status) { x.status = o.status; $('[name=status]', d).value = o.status; } done('Reply sent to ' + x.email); }
+    catch (e) { if (!d.isConnected) return; err.textContent = e.message; err.hidden = false; }
+    finally { b.disabled = area.readOnly = false; b.innerHTML = was; }
+  };
+}
 const setStatus = (r, x, status) => api('status', { id: x.id, status }, { r });
 
 const EDIT = {
   enquiries(x, done) {
     const admin = S.user.role === 'super_admin';
-    drawer('Enquiry ' + x.reference_no, facts({ Customer: x.name, Email: x.email, Phone: x.phone, Product: x.product_name || KINDS[x.category] || x.category, Quantity: x.quantity, Address: x.address, Message: x.message, Received: when(x.created_at) }) + reach(x) + statusPick('enquiries', x.status) + field('admin_notes', 'Private notes', x.admin_notes, { area: 4, hint: 'Only your team can see these.' }),
-      { save: 'Save', done, onSave: v => api('save', { ...v, id: x.id }, { r: 'enquiries' }), ...(admin && { remove: 'The customer’s details will be removed from the dashboard. This cannot be undone.', onRemove: () => api('delete', { id: x.id }, { r: 'enquiries' }) }) });
+    const d = drawer('Enquiry ' + x.reference_no, facts({ Customer: x.name, Email: x.email, Phone: x.phone, Product: x.product_name || KINDS[x.category] || x.category, Quantity: x.quantity, Address: x.address, Message: x.message, Received: when(x.created_at) }) + reach(x) + replyBox(x) + statusPick('enquiries', x.status) + field('admin_notes', 'Private notes', x.admin_notes, { area: 4, hint: 'Only your team can see these.' }),
+      { save: 'Save', done, onSave: v => sentFirst(d) && api('save', { ...v, id: x.id }, { r: 'enquiries' }), ...(admin && { remove: 'The customer’s details will be removed from the dashboard. This cannot be undone.', onRemove: () => api('delete', { id: x.id }, { r: 'enquiries' }) }) });
+    wireReply(d, 'enquiries', x, done);
   },
   messages(x, done) {
     if (x.status === 'unread') setStatus('messages', x, 'read').then(() => { x.status = 'read'; done('Marked as read.'); }).catch(e => toast(e.message, true));
-    drawer(x.subject || 'Message from ' + x.name, facts({ From: x.name, Email: x.email, Phone: x.phone, Received: when(x.created_at), Message: x.message }) + reach(x) + statusPick('messages', x.status === 'unread' ? 'read' : x.status),
-      { save: 'Save', done, onSave: v => setStatus('messages', x, v.status), ...(S.user.role === 'super_admin' && { remove: 'The message will be removed from the dashboard. This cannot be undone.', onRemove: () => api('delete', { id: x.id }, { r: 'messages' }) }) });
+    const d = drawer(x.subject || 'Message from ' + x.name, facts({ From: x.name, Email: x.email, Phone: x.phone, Received: when(x.created_at), Message: x.message }) + reach(x) + replyBox(x) + statusPick('messages', x.status === 'unread' ? 'read' : x.status),
+      { save: 'Save', done, onSave: v => sentFirst(d) && setStatus('messages', x, v.status), ...(S.user.role === 'super_admin' && { remove: 'The message will be removed from the dashboard. This cannot be undone.', onRemove: () => api('delete', { id: x.id }, { r: 'messages' }) }) });
+    wireReply(d, 'messages', x, done);
   },
   products(x, done) {
     if (!write('products')) return void drawer(x.title, `<div class="field pic">${thumb(x.image, 'products')}</div>` + facts({ Category: KINDS[x.category], Description: x.description, Status: STATUS[x.status][0] }));
@@ -341,7 +361,7 @@ function account() {
 async function settings() {
   const t = turn, m = $('#main'); m.innerHTML = head('Settings', 'Email alerts, visitor statistics and backups.') + '<div id="set"><p class="muted">Loading…</p></div>'; let d;
   try { d = await api('settings'); } catch (e) { return t === turn && trouble($('#set'), e, settings); } if (t !== turn) return;
-  $('#set').innerHTML = `<section class="panel"><form class="pad"><p class="err" role="alert" hidden></p><label class="tick"><input type="checkbox" name="alerts" ${d.alerts ? 'checked' : ''}><span>Email us when someone sends an enquiry, message or comment<span class="hint">Reply to the alert to answer the customer directly.</span></span></label>${field('email', 'Send alerts to', d.email, { type: 'email', need: 1 })}${field('ga4', 'Google Analytics ID', d.ga4, { max: 20, hint: 'Optional. Looks like G-ABC123XYZ. Your dashboard counts visitors without it.' })}<div class="head acts" style="margin:0"><button class="btn" type="submit">Save settings</button><button class="btn soft" type="button" id="mail">${ico('messages')}Send test email</button></div></form></section>
+  $('#set').innerHTML = `<section class="panel"><form class="pad"><p class="err" role="alert" hidden></p><label class="tick"><input type="checkbox" name="alerts" ${d.alerts ? 'checked' : ''}><span>Email us when someone sends an enquiry, message or comment<span class="hint">You can answer from the dashboard, so your reply is kept with the enquiry.</span></span></label><label class="tick"><input type="checkbox" name="confirm" ${d.confirm ? 'checked' : ''}><span>Email customers to say their enquiry arrived<span class="hint">Sent straight after they use a form on the website.</span></span></label>${field('email', 'Send alerts to', d.email, { type: 'email', need: 1 })}${field('ga4', 'Google Analytics ID', d.ga4, { max: 20, hint: 'Optional. Looks like G-ABC123XYZ. Your dashboard counts visitors without it.' })}<div class="head acts" style="margin:0"><button class="btn" type="submit">Save settings</button><button class="btn soft" type="button" id="mail">${ico('messages')}Send test email</button></div></form></section>
   <h2 class="section-gap">Backup</h2><section class="panel pad"><p style="max-width:64ch;margin-bottom:16px">Download a copy of your products, articles, enquiries and accounts. Do this once a month and keep it private, because it contains customer details. Photos are not included: they are in the “uploads” folder on Hostinger.</p><a class="btn soft" href="api.php?a=backup" id="bak">${ico('down')}Download backup</a></section>`;
   onSubmit($('#set form'), async v => { await api('settings', { ...v, alerts: 'alerts' in v }); toast('Settings saved.'); });
   $('#mail').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { toast('Sent to ' + (await api('test_email', {})).email + '. Check your inbox and spam folder.'); } catch (x) { toast(x.message, true); } b.disabled = false; };

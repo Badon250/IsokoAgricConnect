@@ -10,9 +10,11 @@ header('X-Content-Type-Options: nosniff');
 // Which role area each list belongs to, and how it is read.
 const LISTS = [
     'enquiries' => ['area' => 'enquiries', 'statuses' => ['new', 'in_progress', 'completed', 'cancelled'], 'search' => ['reference_no', 'name', 'email', 'phone', 'product_name', 'message'],
-        'sql' => 'SELECT id,reference_no,product_name,category,name,email,phone,quantity,address,message,status,admin_notes,created_at FROM enquiries t', 'order' => 'created_at DESC,id DESC', 'title' => 'reference_no'],
+        'sql' => 'SELECT id,reference_no,product_name,category,name,email,phone,quantity,address,message,status,admin_notes,created_at,'
+            . "(SELECT COUNT(*) FROM replies WHERE kind='enquiries' AND item_id=t.id) AS replies FROM enquiries t", 'order' => 'created_at DESC,id DESC', 'title' => 'reference_no'],
     'messages' => ['area' => 'messages', 'statuses' => ['unread', 'read', 'archived'], 'search' => ['name', 'email', 'phone', 'subject', 'message'],
-        'sql' => 'SELECT id,name,email,phone,subject,message,status,created_at FROM messages t', 'order' => 'created_at DESC,id DESC', 'title' => 'name'],
+        'sql' => 'SELECT id,name,email,phone,subject,message,status,created_at,'
+            . "(SELECT COUNT(*) FROM replies WHERE kind='messages' AND item_id=t.id) AS replies FROM messages t", 'order' => 'created_at DESC,id DESC', 'title' => 'name'],
     'products' => ['area' => 'products', 'statuses' => ['published', 'draft', 'archived'], 'search' => ['title', 'description'],
         'sql' => 'SELECT id,category,title,description,image,status,updated_at FROM products t', 'order' => 'updated_at DESC,id DESC', 'title' => 'title'],
     'articles' => ['area' => 'articles', 'statuses' => ['published', 'draft', 'archived'], 'search' => ['title', 'excerpt', 'content'],
@@ -86,6 +88,24 @@ function save_item(string $r, array $in, array $me): int {
     log_it((int) $me['id'], 'updated', $r, $id, $f['title'] ?? $f['name'] ?? (string) one("SELECT reference_no FROM enquiries WHERE id=?", [$id]));
     return $id;
 }
+
+// Emails an answer to the customer and keeps a copy. Nothing is kept unless the email was accepted, so the list never claims more than happened.
+function reply(string $r, array $in, array $me): array {
+    if (!in_array($r, ['enquiries', 'messages'], true)) fail('This cannot be answered by email.');
+    $x = existing($r, $in['id'] ?? 0); $words = text($in, 'body', 'Reply', 5000, true); $e = $r === 'enquiries';
+    $about = $e ? ($x['product_name'] ?: 'your enquiry') . " ({$x['reference_no']})" : ($x['subject'] ?: 'your message');
+    $facts = $e ? ['Reference' => $x['reference_no'], 'Product' => $x['product_name'], 'Quantity' => $x['quantity']] : ['Subject' => $x['subject']];
+    try {
+        send_mail($x['email'], preg_replace('~\s+~', ' ', 'Re: ' . $about), mail_design(['title' => 'Our reply to your enquiry', 'hello' => $x['name'], 'text' => $words, 'sign' => $me['name'], 'facts' => $facts, 'quote' => ['You wrote', $x['message']],
+            'note' => 'You can answer by replying to this email.']), setting('notification_email'), false);
+    } catch (RuntimeException $err) { log_it((int) $me['id'], 'reply could not be sent', $r, (int) $x['id'], $err->getMessage()); fail('The reply was not sent. ' . $err->getMessage() . ' Your words are still here, so you can try again.', 502); }
+    q('INSERT INTO replies(kind,item_id,admin_name,body) VALUES(?,?,?,?)', [$r, $x['id'], $me['name'], $words]);
+    $from = $e ? 'new' : 'unread'; $to = $e ? 'in_progress' : 'read';
+    if ($x['status'] === $from) q('UPDATE ' . table($r) . ' SET status=? WHERE id=?', [$to, $x['id']]);
+    log_it((int) $me['id'], 'replied to', $r, (int) $x['id'], $x[LISTS[$r]['title']]);
+    return ['status' => $x['status'] === $from ? $to : $x['status'], 'replies' => replies($r, (int) $x['id'])];
+}
+function replies(string $r, int $id): array { return q('SELECT admin_name,body,created_at FROM replies WHERE kind=? AND item_id=? ORDER BY id', [$r, $id])->fetchAll(); }
 
 function overview(array $me): array {
     $can = ROLES[$me['role']]['can']; $out = ['waiting' => []];
@@ -288,6 +308,8 @@ function handle(): array {
             $counts = q('SELECT status,COUNT(*) FROM ' . table($r) . ' GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
             return ['items' => q($l['sql'] . $where . ' ORDER BY t.' . $l['order'] . ' LIMIT ' . PER_PAGE . ' OFFSET ' . (($page - 1) * PER_PAGE), $args)->fetchAll(), 'total' => $total, 'pages' => max(1, (int) ceil($total / PER_PAGE)), 'counts' => array_map('intval', $counts) ?: new stdClass()];
         case 'GET article': need($me, 'articles'); $x = existing('articles', $_GET['id'] ?? 0); return ['content' => clean_html($x['content'])];
+        case 'GET replies': $r = resource(); need($me, LISTS[$r]['area']); return ['replies' => replies($r, (int) ($_GET['id'] ?? 0))];
+        case 'POST reply': $r = resource(); need($me, LISTS[$r]['area'], 'w'); return reply($r, $in, $me);
         case 'GET export': need($me, 'enquiries'); log_it($uid, 'downloaded', 'enquiries'); export_enquiries();
         case 'POST save': $r = resource(); need($me, LISTS[$r]['area'], 'w'); return ['id' => save_item($r, $in, $me)];
         case 'POST status':
@@ -297,7 +319,7 @@ function handle(): array {
         case 'POST delete':
             $r = resource(); need($me, LISTS[$r]['area'], 'w');
             if (in_array($r, ['enquiries', 'messages'], true) && $me['role'] !== 'super_admin') fail('Only an administrator can delete customer records.', 403);
-            $x = existing($r, $in['id'] ?? 0); q('DELETE FROM ' . table($r) . ' WHERE id=?', [$x['id']]); log_it($uid, 'deleted', $r, (int) $x['id'], $x[LISTS[$r]['title']]); return [];
+            $x = existing($r, $in['id'] ?? 0); q('DELETE FROM ' . table($r) . ' WHERE id=?', [$x['id']]); q('DELETE FROM replies WHERE kind=? AND item_id=?', [$r, $x['id']]); log_it($uid, 'deleted', $r, (int) $x['id'], $x[LISTS[$r]['title']]); return [];
         case 'POST upload': return upload($me);
         case 'GET website': need($me, 'website'); return ['fields' => website_fields(), 'categories' => q('SELECT id,content_type,slug,title,caption,image FROM content_categories ORDER BY content_type,sort_order')->fetchAll()];
         case 'POST website':
@@ -313,18 +335,18 @@ function handle(): array {
             q('UPDATE content_categories SET title=?,caption=?,image=? WHERE id=?', [$t, text($in, 'caption', 'Introduction', 1000), photo($in, 'image'), $x['id']]); log_it($uid, 'updated', 'website', (int) $x['id'], "$t page"); return [];
         case 'GET team': need($me, 'team'); return ['items' => q('SELECT id,name,email,role,is_active,last_login,created_at FROM admins ORDER BY is_active DESC,name')->fetchAll()];
         case 'POST user': need($me, 'team', 'w'); return ['id' => save_user($in, $me)];
-        case 'GET settings': need($me, 'settings'); return ['alerts' => setting('email_notifications_enabled') === '1', 'email' => setting('notification_email'), 'ga4' => setting('ga4_measurement_id')];
+        case 'GET settings': need($me, 'settings'); return ['alerts' => setting('email_notifications_enabled') === '1', 'confirm' => setting('customer_confirmation_enabled') === '1', 'email' => setting('notification_email'), 'ga4' => setting('ga4_measurement_id')];
         case 'POST settings':
             need($me, 'settings', 'w'); $ga = strtoupper(text($in, 'ga4', 'Google Analytics ID', 20));
             if ($ga !== '' && !preg_match('/^G-[A-Z0-9]{4,16}$/', $ga)) fail('The Google Analytics ID looks like G-ABC123XYZ.');
-            foreach (['email_notifications_enabled' => empty($in['alerts']) ? '0' : '1', 'notification_email' => email($in), 'ga4_measurement_id' => $ga] as $k => $v) q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [$k, $v]);
+            foreach (['email_notifications_enabled' => empty($in['alerts']) ? '0' : '1', 'customer_confirmation_enabled' => empty($in['confirm']) ? '0' : '1', 'notification_email' => email($in), 'ga4_measurement_id' => $ga] as $k => $v) q('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [$k, $v]);
             log_it($uid, 'updated', 'settings'); return [];
         case 'GET backup': need($me, 'settings', 'w'); log_it($uid, 'downloaded a database backup'); backup();
         case 'POST test_email':
             need($me, 'settings', 'w');
             if (one("SELECT COUNT(*) FROM activity_logs WHERE action='sent a test email' AND created_at>NOW()-INTERVAL 15 MINUTE") >= 5) fail('Too many test emails. Please wait 15 minutes.', 429);
             log_it($uid, 'sent a test email');
-            try { send_mail($me['email'], 'Test email from your dashboard', "Hello {$me['name']},\n\nThis test arrived, so password emails from your dashboard are working.\n\nIsokoAgriconnect Ltd"); }
+            try { send_mail($me['email'], 'Test email from your dashboard', mail_design(['title' => 'Your emails are working', 'hello' => $me['name'], 'text' => 'This test arrived, so alerts, customer replies and password emails from your dashboard are working. Your customers see this same design.', 'button' => ['Open the dashboard', site_url() . '/dashboard/']])); }
             catch (RuntimeException $e) { fail('The email was not sent. ' . $e->getMessage(), 502); }
             return ['email' => $me['email']];
         case 'GET activity':

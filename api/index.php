@@ -20,12 +20,25 @@ function visitor_log(string $action, ?string $type, ?int $id, string $details, i
     if (one('SELECT COUNT(*) FROM activity_logs WHERE action=? AND ip_address=? AND created_at>NOW()-INTERVAL 15 MINUTE', [$action, $ip]) > $limit) fail('Too many messages from this connection. Please wait 15 minutes or call us.', 429);
     log_it(null, $action, $type, $id, $details);
 }
-function alert_team(string $subject, array $facts, string $reply): void {
+function post(string $event, string $to, string $subject, array $design, string $reply = ''): void {
+    try { send_mail($to, $subject, $design, $reply); $ok = 'sent'; $why = null; }
+    catch (RuntimeException $e) { $ok = 'failed'; $why = $e->getMessage(); error_log('Website email: ' . $why); log_it(null, "$event could not be sent", null, null, $why); }
+    q("INSERT INTO notification_logs(channel,event_type,recipient,status,detail) VALUES('email',?,?,?,?)", [$event, $to, $ok, $why]);
+}
+function alert_team(string $subject, array $facts, string $reply, string $words = '', string $page = ''): void {
     if (setting('email_notifications_enabled') !== '1' || !($to = setting('notification_email'))) return;
-    $text = ''; foreach ($facts as $k => $v) if ((string) $v !== '') $text .= "$k: $v\n";
-    try { send_mail($to, $subject, $text . "\nOpen the dashboard: " . site_url() . "/dashboard/\n", $reply); $ok = 'sent'; $why = null; }
-    catch (RuntimeException $e) { $ok = 'failed'; $why = $e->getMessage(); error_log('Website email: ' . $why); log_it(null, 'email alert could not be sent', null, null, $why); }
-    q("INSERT INTO notification_logs(channel,event_type,recipient,status,detail) VALUES('email',?,?,?,?)", [mb_substr($subject, 0, 80), $to, $ok, $why]);
+    post('email alert', $to, $subject, mail_design(['title' => $subject, 'text' => 'This just arrived from your website.', 'facts' => $facts, 'quote' => ['Message', $words],
+        'button' => [$page === 'comments' ? 'Open the dashboard' : 'Reply in the dashboard', site_url() . "/dashboard/#$page"], 'note' => $page === 'comments' ? null : 'Replies sent from the dashboard are kept with the enquiry. If you reply to this email instead, it goes straight to the customer and is not kept there.']), $reply);
+}
+// Anyone can type any address into a form, so a confirmation repeats none of the visitor's own words, and one address gets at most three a day.
+function will_confirm(string $mail): bool {
+    return setting('customer_confirmation_enabled') === '1' && one("SELECT COUNT(*) FROM notification_logs WHERE event_type='confirmation email' AND recipient=? AND created_at>NOW()-INTERVAL 1 DAY", [$mail]) < 3;
+}
+function confirm_customer(string $mail, string $name, array $facts): void {
+    $hello = preg_match("~^[\p{L}\p{M}' -]{1,60}$~u", $name) ? $name : 'there';
+    post('confirmation email', $mail, 'We received your enquiry' . (isset($facts['Reference']) ? " ({$facts['Reference']})" : ''), mail_design(['title' => 'We received your enquiry', 'hello' => $hello,
+        'text' => "Thank you for contacting IsokoAgriconnect. Your enquiry reached us safely.\n\nOur team will read it and reply to this email address. If it is urgent, please call or send us a WhatsApp message.", 'facts' => $facts,
+        'button' => ['Chat with us on WhatsApp', 'https://wa.me/' . COMPANY_WHATSAPP], 'note' => 'If you did not contact us, you can ignore this email.']), setting('notification_email'));
 }
 
 const ARTICLE = "SELECT id,category,slug,title,excerpt,featured_image AS image,image_caption,COALESCE(publish_at,created_at) AS published_at";
@@ -58,7 +71,7 @@ function handle(): array {
             $name = text($in, 'name', 'Name', 150, true); $mail = email($in); $words = text($in, 'comment', 'Comment', 2000, true);
             visitor_log('left a comment', 'comments', null, $name, 20);
             q('INSERT INTO article_comments(article_id,name,email,comment) VALUES(?,?,?,?)', [$x['id'], $name, $mail, $words]);
-            $later = fn() => alert_team('New comment to approve', ['Article' => $x['title'], 'Name' => $name, 'Email' => $mail, 'Comment' => $words], $mail);
+            $later = fn() => alert_team('New comment to approve', ['Article' => $x['title'], 'Name' => $name, 'Email' => $mail], $mail, $words, 'comments');
             return [];
         case 'POST submit':
             $in = body(); $product = ($in['kind'] ?? '') === 'product_enquiry';
@@ -69,16 +82,24 @@ function handle(): array {
                 $subject = text($in, 'subject', 'Subject', 190); $words = text($in, 'message', 'Message', 5000, true);
                 visitor_log('sent a message', 'messages', null, $name, 20);
                 q('INSERT INTO messages(name,email,phone,subject,message) VALUES(?,?,?,?,?)', [$name, $mail, $phone, $subject ?: null, $words]);
-                $later = fn() => alert_team('New message from ' . $name, ['Name' => $name, 'Email' => $mail, 'Phone' => $phone, 'Subject' => $subject, 'Message' => $words], $mail);
-                return [];
+                $sure = will_confirm($mail);
+                $later = function () use ($name, $mail, $phone, $subject, $words, $sure) {
+                    alert_team('New message from ' . $name, ['Name' => $name, 'Email' => $mail, 'Phone' => $phone, 'Subject' => $subject], $mail, $words, 'messages');
+                    if ($sure) confirm_customer($mail, $name, []);
+                };
+                return ['confirming' => $sure];
             }
             $x = q("SELECT id,title,category FROM products WHERE id=? AND status='published'", [(int) ($in['product_id'] ?? 0)])->fetch() ?: fail('This product is no longer available.', 404);
             $amount = text($in, 'quantity', 'Quantity', 120, true); $place = text($in, 'address', 'Address', 1000, true); $words = text($in, 'message', 'Message', 5000);
             $ref = 'IAC-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
             visitor_log('sent an enquiry', 'enquiries', null, "$name ($ref)", 20);
             q('INSERT INTO enquiries(reference_no,product_id,product_name,category,name,email,phone,quantity,address,message) VALUES(?,?,?,?,?,?,?,?,?,?)', [$ref, $x['id'], $x['title'], $x['category'], $name, $mail, $phone, $amount, $place, $words ?: null]);
-            $later = fn() => alert_team('New enquiry: ' . $x['title'], ['Reference' => $ref, 'Product' => $x['title'], 'Quantity' => $amount, 'Name' => $name, 'Email' => $mail, 'Phone' => $phone, 'Address' => $place, 'Message' => $words], $mail);
-            return ['reference' => $ref];
+            $sure = will_confirm($mail);
+            $later = function () use ($x, $ref, $amount, $name, $mail, $phone, $place, $words, $sure) {
+                alert_team('New enquiry: ' . $x['title'], ['Reference' => $ref, 'Product' => $x['title'], 'Quantity' => $amount, 'Name' => $name, 'Email' => $mail, 'Phone' => $phone, 'Address' => $place], $mail, $words, 'enquiries');
+                if ($sure) confirm_customer($mail, $name, ['Reference' => $ref, 'Product' => $x['title']]);
+            };
+            return ['reference' => $ref, 'confirming' => $sure];
         case 'POST track':
             $in = body(); $key = $in['visitor_key'] ?? '';
             if (!is_string($key) || !preg_match('/^[a-f0-9-]{36}$/', $key) || preg_match('/bot|crawl|spider|slurp|preview/i', $_SERVER['HTTP_USER_AGENT'] ?? '')) return [];

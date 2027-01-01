@@ -428,3 +428,11 @@
 .isoko-premium .knowledge-card .text-link:hover,.isoko-premium .knowledge-card .text-link:focus-visible,.isoko-premium .knowledge-card .text-link:active,.isoko-premium .knowledge-article-card .article-read-more:hover,.isoko-premium .knowledge-article-card .article-read-more:focus-visible,.isoko-premium .knowledge-article-card .article-read-more:active{background:var(--green);color:#fff}
 .isoko-premium .knowledge-card .text-link:hover .ico{transform:translateX(5px)}
 @media(max-width:600px){.isoko-premium .knowledge-card .text-link,.isoko-premium .knowledge-article-card .article-read-more{padding:0 10px;margin-left:-10px}}
+
+/* Popup after a form is sent */
+.sent-box{width:min(460px,calc(100% - 32px));padding:36px 32px 32px;border:0;border-top:6px solid var(--gold);border-radius:var(--r);background:#fff;color:var(--ink);text-align:center;box-shadow:0 30px 80px #0c2c1f66}
+.sent-box::backdrop{background:#0c2c1fa6}
+.sent-tick{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 20px;border-radius:50%;background:var(--card-leaf);color:var(--green2)}.sent-tick svg{width:42px;height:42px}
+.sent-box h2{margin:0 0 12px;font-size:1.55rem;line-height:1.25;color:var(--green)}.sent-box p{margin:0 0 16px;overflow-wrap:anywhere}.sent-box .sent-mail{color:var(--muted);font-size:.95rem;margin-bottom:24px}
+.sent-box .sent-ref{padding:12px;border-radius:12px;background:var(--tint);color:var(--muted);font-size:.92rem}.sent-ref strong{display:block;font-size:1.15rem;color:var(--green)}.sent-box .btn-main{width:100%}
+@media(prefers-reduced-motion:no-preference){.sent-box[open]{animation:sent-in .28s cubic-bezier(.2,.8,.3,1)}@keyframes sent-in{from{opacity:0;transform:translateY(18px) scale(.97)}}}

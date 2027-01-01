@@ -148,6 +148,7 @@ INSERT IGNORE INTO settings (setting_key,setting_value) VALUES
 ('timezone','Africa/Kigali'),
 ('analytics_retention_days','365'),
 ('email_notifications_enabled','1'),
+('customer_confirmation_enabled','1'),
 ('notification_email','isokoagriconnect@gmail.com'),
 ('whatsapp_notifications_enabled','0'),
 ('whatsapp_recipient','250788600498');
@@ -234,6 +235,17 @@ CREATE TABLE IF NOT EXISTS partners (
   sort_order INT UNSIGNED NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   KEY idx_partners_status_order (status,sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Answers sent to customers from the dashboard. kind says which list item_id belongs to.
+CREATE TABLE IF NOT EXISTS replies (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind ENUM('enquiries','messages') NOT NULL,
+  item_id BIGINT UNSIGNED NOT NULL,
+  admin_name VARCHAR(120) NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_replies_item (kind,item_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Links sent by "Forgot your password?"
