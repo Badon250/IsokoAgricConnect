@@ -7,33 +7,39 @@ function site_url(): string { return rtrim((string) (config()['base_url'] ?? '')
 
 const COMPANY_PHONE = '+250 788 600 498';
 const COMPANY_WHATSAPP = '250788600498';
+const SIGNATURE_NAME = 'Isoko Agriconnect';
 
 // Builds one designed email. Returns the plain text version and the HTML version, so it can be read everywhere.
-// $m: title, hello, text, facts [label => value], quote [label, words], button [label, address], sign, note. Everything is escaped here.
+// $m: title, hello, text, facts [label => value], quote [label, words], button [label, address], sign (true adds the company signature), note. Everything is escaped here.
 function mail_design(array $m): array {
     $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); $lines = fn($v) => nl2br($e($v), false);
     $url = site_url(); $font = "font-family:'DM Sans',Arial,Helvetica,sans-serif"; $p = "margin:0 0 18px;$font;font-size:16px;line-height:1.6;color:#16241c";
     $facts = array_filter($m['facts'] ?? [], fn($v) => trim((string) $v) !== '');
 
     $text = (isset($m['hello']) ? "Hello {$m['hello']},\n\n" : '') . $m['text'] . "\n";
-    if (isset($m['sign'])) $text .= "\n{$m['sign']}\nIsokoAgriconnect Ltd\n";
+    $site = preg_replace('~^https?://~', '', $url); $signed = !empty($m['sign']);
+    $sign = $signed ? "\n" . SIGNATURE_NAME . "\nWebsite: $url\nTelephone: " . COMPANY_PHONE . "\n" : '';
+    if (!isset($m['button'])) $text .= $sign; // a button belongs to the message, so the signature comes after it
     if ($facts) { $text .= "\n"; foreach ($facts as $k => $v) $text .= "$k: $v\n"; }
     if (!empty($m['quote'][1])) $text .= "\n{$m['quote'][0]}:\n" . preg_replace('~^~m', '> ', $m['quote'][1]) . "\n";
-    if (isset($m['button'])) $text .= "\n{$m['button'][0]}: {$m['button'][1]}\n";
+    if (isset($m['button'])) $text .= "\n{$m['button'][0]}: {$m['button'][1]}\n$sign";
     if (isset($m['note'])) $text .= "\n{$m['note']}\n";
-    $text .= "\n--\nIsokoAgriconnect Ltd. Connecting Farmers to Markets\nPhone: " . COMPANY_PHONE . "\nWhatsApp: https://wa.me/" . COMPANY_WHATSAPP . "\n$url\n";
+    $text .= "\n--\nIsokoAgriconnect Ltd. Connecting Farmers to Markets\n" . ($signed ? '' : 'Phone: ' . COMPANY_PHONE . "\n$url\n") . "WhatsApp: https://wa.me/" . COMPANY_WHATSAPP . "\n";
 
     $body = '<h1 style="margin:0 0 18px;' . $font . ';font-size:25px;line-height:1.25;font-weight:700;color:#123f2c">' . $e($m['title']) . '</h1>';
     if (isset($m['hello'])) $body .= "<p style=\"$p\">Hello " . $e($m['hello']) . ',</p>';
     $body .= "<p style=\"$p\">" . $lines($m['text']) . '</p>';
-    if (isset($m['sign'])) $body .= "<p style=\"$p\"><strong>" . $e($m['sign']) . '</strong><br>IsokoAgriconnect Ltd</p>';
+    $soft = 'color:#59675e;text-decoration:none;font-weight:300;font-style:italic';
+    $sign = $signed ? "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:4px 0 24px\"><tr><td style=\"padding:2px 0 2px 16px;border-left:3px solid #f5b400;$font;font-size:15px;line-height:1.7;$soft\">"
+        . '<strong style="font-size:18px;font-weight:700;font-style:normal;color:#123f2c">' . SIGNATURE_NAME . '</strong><br>Website: <a href="' . $e($url) . "\" style=\"$soft\">" . $e($site) . '</a><br>Telephone: <a href="tel:' . str_replace(' ', '', COMPANY_PHONE) . "\" style=\"$soft\">" . COMPANY_PHONE . '</a></td></tr></table>' : '';
+    if (!isset($m['button'])) $body .= $sign;
     if ($facts) {
         $body .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 24px;border-collapse:separate;background:#eef5e8;border:1px solid #cfe0c3;border-radius:14px"><tr><td style="padding:10px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">';
         $n = 0; foreach ($facts as $k => $v) { $line = $n++ ? 'border-top:1px solid #d9e7cf;' : ''; $body .= "<tr><td valign=\"top\" width=\"32%\" style=\"{$line}padding:10px 12px 10px 0;$font;font-size:14px;line-height:1.5;color:#59675e\">" . $e($k) . "</td><td valign=\"top\" style=\"{$line}padding:10px 0;$font;font-size:15px;line-height:1.5;font-weight:600;color:#16241c;word-break:break-word\">" . $lines($v) . '</td></tr>'; }
         $body .= '</table></td></tr></table>';
     }
     if (!empty($m['quote'][1])) $body .= "<p style=\"margin:0 0 8px;$font;font-size:14px;color:#59675e\">" . $e($m['quote'][0]) . '</p><div style="margin:0 0 24px;padding:4px 0 4px 16px;border-left:4px solid #f5b400;' . $font . ';font-size:15px;line-height:1.6;color:#3d4c43;word-break:break-word">' . $lines($m['quote'][1]) . '</div>';
-    if (isset($m['button'])) $body .= '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td bgcolor="#123f2c" style="border-radius:12px"><a href="' . $e($m['button'][1]) . "\" style=\"display:inline-block;padding:14px 26px;$font;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none\">" . $e($m['button'][0]) . '</a></td></tr></table>';
+    if (isset($m['button'])) $body .= '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td bgcolor="#123f2c" style="border-radius:12px"><a href="' . $e($m['button'][1]) . "\" style=\"display:inline-block;padding:14px 26px;$font;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none\">" . $e($m['button'][0]) . '</a></td></tr></table>' . $sign;
     if (isset($m['note'])) $body .= "<p style=\"margin:0;$font;font-size:14px;line-height:1.6;color:#59675e\">" . $lines($m['note']) . '</p>';
 
     $a = 'color:#236b49;text-decoration:underline';
@@ -43,7 +49,7 @@ function mail_design(array $m): array {
         . '<tr><td bgcolor="#123f2c" style="padding:20px 28px;border-bottom:5px solid #f5b400"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px"><img src="' . $e("$url/assets/email-logo.jpg") . '" width="52" height="52" alt="" style="display:block;border:0;border-radius:50%"></td>'
         . "<td style=\"$font;font-size:19px;line-height:1.3;font-weight:700;color:#ffffff\">IsokoAgriconnect Ltd<br><span style=\"font-size:13px;font-weight:400;color:#cfdfd4\">Connecting Farmers to Markets</span></td></tr></table></td></tr>"
         . '<tr><td style="padding:32px 28px 30px">' . $body . '</td></tr>'
-        . "<tr><td bgcolor=\"#f7f9f4\" style=\"padding:20px 28px;border-top:1px solid #e1e7df;$font;font-size:13px;line-height:1.7;color:#59675e\"><strong style=\"color:#123f2c\">IsokoAgriconnect Ltd</strong><br>Call <a href=\"tel:" . str_replace(' ', '', COMPANY_PHONE) . "\" style=\"$a\">" . COMPANY_PHONE . "</a> &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a> &nbsp;|&nbsp; <a href=\"" . $e($url) . "\" style=\"$a\">" . $e(preg_replace('~^https?://~', '', $url)) . '</a></td></tr>'
+        . "<tr><td bgcolor=\"#f7f9f4\" style=\"padding:20px 28px;border-top:1px solid #e1e7df;$font;font-size:13px;line-height:1.7;color:#59675e\"><strong style=\"color:#123f2c\">IsokoAgriconnect Ltd</strong><br>" . ($signed ? "Connecting Farmers to Markets &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a>" : "Call <a href=\"tel:" . str_replace(' ', '', COMPANY_PHONE) . "\" style=\"$a\">" . COMPANY_PHONE . "</a> &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a> &nbsp;|&nbsp; <a href=\"" . $e($url) . "\" style=\"$a\">" . $e($site) . '</a>') . '</td></tr>'
         . '</table></td></tr></table></body></html>';
     return ['text' => $text, 'html' => $html];
 }
