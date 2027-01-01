@@ -5,17 +5,67 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'mail.php') { http_response_
 
 function site_url(): string { return rtrim((string) (config()['base_url'] ?? ''), '/'); }
 
+const COMPANY_PHONE = '+250 788 600 498';
+const COMPANY_WHATSAPP = '250788600498';
+
+// Builds one designed email. Returns the plain text version and the HTML version, so it can be read everywhere.
+// $m: title, hello, text, facts [label => value], quote [label, words], button [label, address], sign, note. Everything is escaped here.
+function mail_design(array $m): array {
+    $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); $lines = fn($v) => nl2br($e($v), false);
+    $url = site_url(); $font = "font-family:'DM Sans',Arial,Helvetica,sans-serif"; $p = "margin:0 0 18px;$font;font-size:16px;line-height:1.6;color:#16241c";
+    $facts = array_filter($m['facts'] ?? [], fn($v) => trim((string) $v) !== '');
+
+    $text = (isset($m['hello']) ? "Hello {$m['hello']},\n\n" : '') . $m['text'] . "\n";
+    if (isset($m['sign'])) $text .= "\n{$m['sign']}\nIsokoAgriconnect Ltd\n";
+    if ($facts) { $text .= "\n"; foreach ($facts as $k => $v) $text .= "$k: $v\n"; }
+    if (!empty($m['quote'][1])) $text .= "\n{$m['quote'][0]}:\n" . preg_replace('~^~m', '> ', $m['quote'][1]) . "\n";
+    if (isset($m['button'])) $text .= "\n{$m['button'][0]}: {$m['button'][1]}\n";
+    if (isset($m['note'])) $text .= "\n{$m['note']}\n";
+    $text .= "\n--\nIsokoAgriconnect Ltd. Connecting Farmers to Markets\nPhone: " . COMPANY_PHONE . "\nWhatsApp: https://wa.me/" . COMPANY_WHATSAPP . "\n$url\n";
+
+    $body = '<h1 style="margin:0 0 18px;' . $font . ';font-size:25px;line-height:1.25;font-weight:700;color:#123f2c">' . $e($m['title']) . '</h1>';
+    if (isset($m['hello'])) $body .= "<p style=\"$p\">Hello " . $e($m['hello']) . ',</p>';
+    $body .= "<p style=\"$p\">" . $lines($m['text']) . '</p>';
+    if (isset($m['sign'])) $body .= "<p style=\"$p\"><strong>" . $e($m['sign']) . '</strong><br>IsokoAgriconnect Ltd</p>';
+    if ($facts) {
+        $body .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 24px;border-collapse:separate;background:#eef5e8;border:1px solid #cfe0c3;border-radius:14px"><tr><td style="padding:10px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">';
+        $n = 0; foreach ($facts as $k => $v) { $line = $n++ ? 'border-top:1px solid #d9e7cf;' : ''; $body .= "<tr><td valign=\"top\" width=\"32%\" style=\"{$line}padding:10px 12px 10px 0;$font;font-size:14px;line-height:1.5;color:#59675e\">" . $e($k) . "</td><td valign=\"top\" style=\"{$line}padding:10px 0;$font;font-size:15px;line-height:1.5;font-weight:600;color:#16241c;word-break:break-word\">" . $lines($v) . '</td></tr>'; }
+        $body .= '</table></td></tr></table>';
+    }
+    if (!empty($m['quote'][1])) $body .= "<p style=\"margin:0 0 8px;$font;font-size:14px;color:#59675e\">" . $e($m['quote'][0]) . '</p><div style="margin:0 0 24px;padding:4px 0 4px 16px;border-left:4px solid #f5b400;' . $font . ';font-size:15px;line-height:1.6;color:#3d4c43;word-break:break-word">' . $lines($m['quote'][1]) . '</div>';
+    if (isset($m['button'])) $body .= '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 24px"><tr><td bgcolor="#123f2c" style="border-radius:12px"><a href="' . $e($m['button'][1]) . "\" style=\"display:inline-block;padding:14px 26px;$font;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none\">" . $e($m['button'][0]) . '</a></td></tr></table>';
+    if (isset($m['note'])) $body .= "<p style=\"margin:0;$font;font-size:14px;line-height:1.6;color:#59675e\">" . $lines($m['note']) . '</p>';
+
+    $a = 'color:#236b49;text-decoration:underline';
+    $html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . $e($m['title']) . '</title></head><body style="margin:0;padding:0;background:#f0f4ec">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f0f4ec"><tr><td align="center" style="padding:28px 12px">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border-collapse:separate;background:#ffffff;border-radius:18px;overflow:hidden">'
+        . '<tr><td bgcolor="#123f2c" style="padding:20px 28px;border-bottom:5px solid #f5b400"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px"><img src="' . $e("$url/assets/email-logo.jpg") . '" width="52" height="52" alt="" style="display:block;border:0;border-radius:50%"></td>'
+        . "<td style=\"$font;font-size:19px;line-height:1.3;font-weight:700;color:#ffffff\">IsokoAgriconnect Ltd<br><span style=\"font-size:13px;font-weight:400;color:#cfdfd4\">Connecting Farmers to Markets</span></td></tr></table></td></tr>"
+        . '<tr><td style="padding:32px 28px 30px">' . $body . '</td></tr>'
+        . "<tr><td bgcolor=\"#f7f9f4\" style=\"padding:20px 28px;border-top:1px solid #e1e7df;$font;font-size:13px;line-height:1.7;color:#59675e\"><strong style=\"color:#123f2c\">IsokoAgriconnect Ltd</strong><br>Call <a href=\"tel:" . str_replace(' ', '', COMPANY_PHONE) . "\" style=\"$a\">" . COMPANY_PHONE . "</a> &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a> &nbsp;|&nbsp; <a href=\"" . $e($url) . "\" style=\"$a\">" . $e(preg_replace('~^https?://~', '', $url)) . '</a></td></tr>'
+        . '</table></td></tr></table></body></html>';
+    return ['text' => $text, 'html' => $html];
+}
+
 // Throws RuntimeException with the real reason when it fails.
-function send_mail(string $to, string $subject, string $text, string $reply = ''): void {
+// $text is plain words, or what mail_design() returns. $auto marks emails that no person wrote.
+function send_mail(string $to, string $subject, string|array $text, string $reply = '', bool $auto = true): void {
     $c = config();
     $user = trim((string) ($c['smtp_user'] ?? '')); $pass = (string) ($c['smtp_pass'] ?? '');
     $smtp = $user !== '' && $pass !== '' && !str_starts_with($user, 'PUT_') && !str_starts_with($pass, 'PUT_');
     $domain = preg_replace('~^www\.~', '', (string) parse_url(site_url(), PHP_URL_HOST)) ?: 'localhost';
     $from = $smtp ? $user : "noreply@$domain";
     foreach ([$to, $from] as $a) if (!filter_var($a, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('The sender or receiver address is not valid.');
-    $head = ["From: IsokoAgriconnect <$from>", 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', 'Auto-Submitted: auto-generated'];
+    $head = ["From: IsokoAgriconnect <$from>", 'MIME-Version: 1.0'];
+    if ($auto) $head[] = 'Auto-Submitted: auto-generated';
     if (filter_var($reply, FILTER_VALIDATE_EMAIL)) $head[] = "Reply-To: <$reply>";
-    $subject = '=?UTF-8?B?' . base64_encode($subject) . '?='; $body = chunk_split(base64_encode($text));
+    $subject = '=?UTF-8?B?' . base64_encode($subject) . '?='; $pack = fn($t) => chunk_split(base64_encode($t));
+    if (is_array($text)) {
+        $mark = 'isoko-' . bin2hex(random_bytes(12)); $head[] = "Content-Type: multipart/alternative; boundary=\"$mark\""; $body = '';
+        foreach (['plain' => $text['text'], 'html' => $text['html']] as $type => $t) $body .= "--$mark\r\nContent-Type: text/$type; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $pack($t) . "\r\n";
+        $body .= "--$mark--\r\n";
+    } else { array_push($head, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64'); $body = $pack($text); }
     if (!$smtp) {
         if (!@mail($to, $subject, $body, implode("\r\n", $head), '-f' . $from)) throw new RuntimeException('The server did not accept the email. Add a mailbox in the private settings file.');
         return;

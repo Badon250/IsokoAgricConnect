@@ -61,7 +61,7 @@ function one(string $sql, array $args = []): mixed { return q($sql, $args)->fetc
 // Creates the tables the first time the website runs on an empty database. Safe to repeat: it never changes existing data.
 function ready(): void {
     // The last step below writes this mark, so nobody uses a half-made database.
-    $done = fn() => one("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='settings'") && setting('database_version') === '3';
+    $done = fn() => one("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='settings'") && setting('database_version') === '4';
     if ($done()) return;
     $sql = @file_get_contents(dirname(__DIR__) . '/database/isokoagriconnect.sql');
     if (!$sql) fail('The file database/isokoagriconnect.sql is missing. Upload the website package again.', 503);
@@ -71,7 +71,7 @@ function ready(): void {
         if ($done()) return;
         foreach (preg_split('~;\s*$~m', preg_replace('~^--.*$~m', '', $sql)) as $part) if (trim($part) !== '') db()->exec($part);
         if (!one("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='articles' AND COLUMN_NAME='image_caption'")) db()->exec('ALTER TABLE articles ADD image_caption VARCHAR(200) NULL AFTER featured_image'); // databases made by an earlier version
-        q("INSERT INTO settings(setting_key,setting_value) VALUES('database_version','3') ON DUPLICATE KEY UPDATE setting_value='3'");
+        q("INSERT INTO settings(setting_key,setting_value) VALUES('database_version','4') ON DUPLICATE KEY UPDATE setting_value='4'");
     } finally { one("SELECT RELEASE_LOCK(CONCAT('isoko-', LEFT(DATABASE(), 50)))"); }
 }
 function setting(string $key): string { return (string) (one('SELECT setting_value FROM settings WHERE setting_key=?', [$key]) ?: ''); }
