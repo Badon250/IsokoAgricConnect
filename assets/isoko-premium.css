@@ -123,7 +123,23 @@
 /* Testimonials */
 .isoko-premium .testimonial-empty{background:var(--tint);border:0;border-radius:var(--r);padding:32px 24px;color:var(--ink);font-size:1.05rem;margin:0}
 .isoko-premium .testimonial-empty a{color:var(--green2);font-weight:600;text-decoration:underline;text-underline-offset:4px}
-.isoko-premium .testimonial-card{padding:28px}
+.isoko-premium .testimonial-track{gap:0}
+.isoko-premium .testimonial-set{display:flex;align-items:stretch}
+.isoko-premium .testimonial-card{display:flex;flex-direction:column;width:min(400px,82vw);margin:0 22px 0 0;padding:30px}
+.isoko-premium .testimonial-card::before{content:"";flex:none;width:44px;height:33px;margin-bottom:18px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 44 33%22 fill=%22%23236b49%22%3E%3Cpath d=%22M0 33V19C0 8 6 1.500 17 0l1.500 4.500C12.500 6.500 9.500 10 9.500 15H18v18zM25 33V19C25 8 31 1.500 42 0l1.500 4.500C37.500 6.500 34.500 10 34.500 15H43v18z%22/%3E%3C/svg%3E") left center/contain no-repeat}
+.isoko-premium .testimonial-quote{margin:0 0 26px;font-size:1.12rem;line-height:1.65;color:var(--ink)!important;overflow-wrap:anywhere}
+.isoko-premium .testimonial-person{display:flex;flex-direction:row;align-items:center;gap:14px;margin-top:auto;padding-top:20px;border-top:1px solid var(--card-leaf-line)}
+.isoko-premium .testimonial-person .testimonial-photo{flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--green);color:#fff;font-weight:700;font-size:1.15rem;letter-spacing:.02em}
+.isoko-premium .testimonial-photo img{width:100%;height:100%;object-fit:cover}
+.isoko-premium .testimonial-photo.is-logo img{width:auto;height:auto;max-width:none}
+.isoko-premium .testimonial-name{min-width:0;overflow-wrap:anywhere}
+.isoko-premium .testimonial-name strong{display:block;font-size:1.08rem;line-height:1.3;color:var(--green)}
+.isoko-premium .testimonial-name span{display:block;margin-top:2px;font-size:.95rem;line-height:1.4}
+.isoko-premium .testimonial-track.is-single,.isoko-premium .is-single .testimonial-set{width:100%}
+.isoko-premium .is-single .testimonial-card{width:min(720px,100%);margin:0;padding:38px}
+.isoko-premium .is-single .testimonial-quote{font-size:1.35rem;line-height:1.55}
+@media(max-width:600px){.isoko-premium .is-single .testimonial-card{padding:26px}.isoko-premium .is-single .testimonial-quote{font-size:1.15rem}}
+@media(prefers-reduced-motion:reduce){.isoko-premium .testimonial-slider{overflow-x:auto}.isoko-premium .testimonial-set[aria-hidden]{display:none}}
 
 /* Contact */
 .isoko-premium .contact-panel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden}
@@ -341,7 +357,7 @@
 .isoko-premium .partner-types li{border-radius:var(--r);padding:26px 24px}
 .isoko-premium .partner-types .ico{color:var(--green)}
 /* readable text on every coloured card */
-.isoko-premium .step-card p,.isoko-premium .catalogue-card p,.isoko-premium .knowledge-card p,.isoko-premium .knowledge-article-body p,.isoko-premium .partner-types p,.isoko-premium .testimonial-person span,.isoko-premium .testimonial-quote{color:var(--card-text)!important}
+.isoko-premium .step-card p,.isoko-premium .catalogue-card p,.isoko-premium .knowledge-card p,.isoko-premium .knowledge-article-body p,.isoko-premium .partner-types p,.isoko-premium .testimonial-name span,.isoko-premium .testimonial-quote{color:var(--card-text)!important}
 .isoko-premium .text-link,.isoko-premium .article-read-more{color:#174f35}
 @media(max-width:575.98px){.isoko-premium #how .step-card,.isoko-premium .partner-types li{padding:20px}.isoko-premium .partner-types{gap:12px}.isoko-premium .about-values-grid{gap:12px}.isoko-premium #how .row{--bs-gutter-y:12px}}
 

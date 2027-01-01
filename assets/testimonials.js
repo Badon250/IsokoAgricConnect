@@ -1,7 +1,58 @@
-document.addEventListener('DOMContentLoaded',async()=>{
- let items=[];try{const r=await fetch('api/index.php?action=public_testimonials');const d=await r.json();items=d.testimonials||[];}catch(e){}
- document.querySelectorAll('[data-testimonials]').forEach(root=>{const track=root.querySelector('.testimonial-track'),empty=root.querySelector('.testimonial-empty');if(!items.length){if(empty)empty.hidden=false;return;}if(empty)empty.hidden=true;
- const card=item=>{const el=document.createElement('article');el.className='testimonial-card';const q=document.createElement('p');q.className='testimonial-quote';q.textContent=item.quote;const p=document.createElement('div');p.className='testimonial-person';if(item.photo){const img=document.createElement('img');img.src=item.photo;img.alt=item.name;img.style.cssText='width:44px;height:44px;border-radius:50%;object-fit:cover;margin-bottom:8px';p.append(img);}const n=document.createElement('strong');n.textContent=item.name;const r=document.createElement('span');r.textContent=item.role||'IsokoAgriconnect community';p.append(n,r);el.append(q,p);return el;};
- items.forEach(x=>track.append(card(x)));if(items.length>1){items.forEach(x=>track.append(card(x)));track.classList.add('is-moving');}
- });
+// Shows the testimonials published in the dashboard. Until there are some, the invitation in the page stays.
+document.addEventListener('DOMContentLoaded', async () => {
+  let items = [];
+  try { items = (await (await fetch('api/index.php?action=public_testimonials')).json()).testimonials || []; } catch (e) { /* the invitation stays */ }
+  const add = (parent, tag, name, text) => { const el = document.createElement(tag); if (name) el.className = name; if (text) el.textContent = text; parent.append(el); return el; };
+  const pictures = await Promise.all(items.map(x => x.photo ? picture(x.photo) : null));
+
+  document.querySelectorAll('[data-testimonials]').forEach(root => {
+    const track = root.querySelector('.testimonial-track'), empty = root.querySelector('.testimonial-empty');
+    if (empty) empty.hidden = items.length > 0;
+    if (!items.length) return;
+    const fill = set => items.forEach((x, i) => set.append(card(x, pictures[i])));
+    const first = add(track, 'div', 'testimonial-set');
+    fill(first);
+    if (items.length === 1) { track.classList.add('is-single'); return; }
+    if (first.offsetWidth - 22 <= root.clientWidth) return; // they all fit, so nothing needs to move
+    const second = add(track, 'div', 'testimonial-set');
+    second.setAttribute('aria-hidden', 'true');
+    fill(second);
+    track.style.animationDuration = first.offsetWidth / 42 + 's';
+    track.classList.add('is-moving');
+  });
+
+  function card(item, pic) {
+    const el = document.createElement('figure');
+    el.className = 'testimonial-card';
+    // The quotation marks are added here, so any that were typed in the dashboard are taken off first.
+    const words = item.quote.trim().replace(/^["\u201c\u201d\u00ab]+\s*|\s*["\u201c\u201d\u00bb]+$/g, '');
+    add(el, 'blockquote', 'testimonial-quote', '\u201c' + words + '\u201d');
+    const person = add(el, 'figcaption', 'testimonial-person'), photo = add(person, 'span', 'testimonial-photo');
+    photo.setAttribute('aria-hidden', 'true');
+    if (pic) {
+      const img = add(photo, 'img');
+      img.src = pic.src; img.alt = '';
+      if (pic.inset) { // a logo: the whole of it fits inside the circle
+        const across = 54 / Math.hypot(pic.shape, 1);
+        photo.classList.add('is-logo');
+        photo.style.background = pic.back || '#fff';
+        img.style.height = across + 'px'; img.style.width = across * pic.shape + 'px';
+      }
+    } else { // no picture, so show the first letters of the name
+      const names = item.name.trim().split(/\s+/);
+      photo.textContent = [names[0], names.length > 1 ? names[names.length - 1] : ''].map(n => [...n][0] || '').join('').toUpperCase();
+    }
+    const who = add(person, 'span', 'testimonial-name');
+    add(who, 'strong', '', item.name);
+    add(who, 'span', '', item.role || 'IsokoAgriconnect community');
+    return el;
+  }
+
+  async function picture(src) {
+    const img = new Image();
+    img.src = src;
+    try { await img.decode(); } catch (e) { return null; }
+    try { const logo = await trimLogo(img); if (logo.inset) return logo; } catch (e) { /* shown as it is */ }
+    return { src };
+  }
 });
