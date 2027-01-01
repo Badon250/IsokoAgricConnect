@@ -29,8 +29,10 @@ const LISTS = {
     cols: ['Comment', 'Article', 'Status'], row: x => [main(x, x.name, x.comment), esc(x.article_title), tag(x.status)] },
   testimonials: { name: 'Testimonials', one: 'testimonial', about: 'What farmers and buyers say about you. Only publish words they agreed to share.', st: ['published', 'pending', 'rejected'], none: 'No testimonials yet', hint: 'Add a real quote from a farmer or buyer, with their permission.',
     cols: ['Person', 'Status'], row: x => [main(x, x.name, x.quote, thumb(x.image, 'testimonials')), tag(x.status)] },
+  partners: { name: 'Partners', one: 'partner', about: 'Logos that scroll across the homepage.', st: ['published', 'draft'], none: 'No partner logos yet', hint: 'The homepage shows “Your logo here” until you add the first one.',
+    cols: ['Partner', 'Order', 'Status'], row: x => [main(x, x.name, x.website || 'No website link', thumb(x.image, 'partners').replace('<img', '<img class="fit"')), esc(x.sort_order), tag(x.status)] },
 };
-const PAGES = ['overview', 'enquiries', 'messages', 'products', 'articles', 'comments', 'testimonials', 'website', 'team', 'settings', 'activity'];
+const PAGES = ['overview', 'enquiries', 'messages', 'products', 'articles', 'comments', 'testimonials', 'partners', 'website', 'team', 'settings', 'activity'];
 const NAMES = { overview: 'Overview', website: 'Website text', team: 'Team and roles', settings: 'Settings', activity: 'Activity log' };
 const can = a => S.user?.can[a] || '', write = a => can(a) === 'w', nameOf = p => NAMES[p] || LISTS[p].name;
 
@@ -188,8 +190,8 @@ const reach = x => { const p = (x.phone || '').replace(/[^\d+]/g, '').replace(/^
 async function shrink(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error('Please choose a JPG, PNG or WebP photo.');
   let bmp; try { bmp = await createImageBitmap(file); } catch { throw Error('That photo could not be opened. Try another one.'); }
-  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const make = type => new Promise(r => c.toBlob(r, type, .84)); let b = await make('image/webp'); if (b.type !== 'image/webp') b = await make('image/jpeg'); // older iPhones cannot write WebP
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const pen = c.getContext('2d'); pen.drawImage(bmp, 0, 0, c.width, c.height);
+  const make = type => new Promise(r => c.toBlob(r, type, .84)); let b = await make('image/webp'); if (b.type !== 'image/webp') { pen.globalCompositeOperation = 'destination-over'; pen.fillStyle = '#fff'; pen.fillRect(0, 0, c.width, c.height); b = await make('image/jpeg'); } // older iPhones cannot write WebP, and JPG needs a background
   return new File([b], file.name.replace(/\.\w+$/, '') + (b.type === 'image/webp' ? '.webp' : '.jpg'), { type: b.type });
 }
 async function sendPhoto(file) { const f = new FormData(); f.append('photo', await shrink(file)); return (await api('upload', f)).path; }
@@ -244,6 +246,11 @@ const EDIT = {
   testimonials(x, done) {
     if (!write('testimonials')) return void drawer(x.name, facts({ Occupation: x.role, Testimonial: x.quote, Status: STATUS[x.status][0] }));
     wirePhoto(drawer(x.id ? 'Edit testimonial' : 'Add testimonial', field('name', 'Name', x.name, { need: 1, max: 150 }) + field('role', 'Occupation', x.role, { max: 150, hint: 'For example: Maize farmer, Kayonza' }) + field('quote', 'Testimonial', x.quote, { area: 5, max: 2000, need: 1 }) + photoField(x.image) + statusPick('testimonials', x.status || 'pending'), saver('testimonials', x, done)));
+  },
+  partners(x, done) {
+    if (!write('partners')) return void drawer(x.name, `<div class="field pic">${thumb(x.image, 'partners')}</div>` + facts({ Website: x.website, Status: STATUS[x.status][0] }));
+    const d = drawer(x.id ? 'Edit partner' : 'Add partner', photoField(x.image, 'Logo') + '<p class="hint">A PNG with a clear or white background looks best. Only use logos you have permission to show.</p>' + field('name', 'Partner name', x.name, { need: 1, max: 150 }) + field('website', 'Website', x.website, { max: 255, hint: 'Optional. Visitors who press the logo go there.' }) + field('sort_order', 'Order', x.sort_order ?? 0, { type: 'number', max: 3, hint: 'Lower numbers come first.' }) + statusPick('partners', x.status || 'published'), saver('partners', x, done));
+    d.classList.add('logos'); wirePhoto(d);
   },
 };
 function linkBox(none) {

@@ -224,6 +224,18 @@ INSERT IGNORE INTO content_categories(content_type,slug,title,caption,image,sort
 ('marketplace','fertilizers-crop-inputs','Fertilizers & Crop Inputs','Explore fertilizers and crop inputs available from agricultural suppliers.','assets/pages/fertilizers-crop-inputs.webp',3),
 ('marketplace','farming-tools-equipment','Farming Tools & Equipment','Explore tools and equipment that support farming and agricultural production.','assets/pages/farming-tools-equipment.webp',4);
 
+-- Partner logos that scroll across the homepage
+CREATE TABLE IF NOT EXISTS partners (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  logo VARCHAR(255) NOT NULL,
+  website VARCHAR(255) NULL,
+  status ENUM('published','draft') NOT NULL DEFAULT 'published',
+  sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_partners_status_order (status,sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Links sent by "Forgot your password?"
 CREATE TABLE IF NOT EXISTS password_resets (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
