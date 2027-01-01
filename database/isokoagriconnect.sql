@@ -248,6 +248,13 @@ CREATE TABLE IF NOT EXISTS replies (
   KEY idx_replies_item (kind,item_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Form passes that were already used, so each one sends a single enquiry. Cleared after a day.
+CREATE TABLE IF NOT EXISTS form_passes (
+  pass CHAR(32) PRIMARY KEY,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_form_passes_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Links sent by "Forgot your password?"
 CREATE TABLE IF NOT EXISTS password_resets (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
