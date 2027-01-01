@@ -7,7 +7,7 @@ function site_url(): string { return rtrim((string) (config()['base_url'] ?? '')
 
 const COMPANY_PHONE = '+250 788 600 498';
 const COMPANY_WHATSAPP = '250788600498';
-const SIGNATURE_NAME = 'Isoko Agriconnect';
+const SIGNATURE_NAME = 'Isoko Agriconnect Ltd';
 
 // Builds one designed email. Returns the plain text version and the HTML version, so it can be read everywhere.
 // $m: title, hello, text, facts [label => value], quote [label, words], button [label, address], sign (true adds the company signature), note. Everything is escaped here.
@@ -24,7 +24,7 @@ function mail_design(array $m): array {
     if (!empty($m['quote'][1])) $text .= "\n{$m['quote'][0]}:\n" . preg_replace('~^~m', '> ', $m['quote'][1]) . "\n";
     if (isset($m['button'])) $text .= "\n{$m['button'][0]}: {$m['button'][1]}\n$sign";
     if (isset($m['note'])) $text .= "\n{$m['note']}\n";
-    $text .= "\n--\nIsokoAgriconnect Ltd. Connecting Farmers to Markets\n" . ($signed ? '' : 'Phone: ' . COMPANY_PHONE . "\n$url\n") . "WhatsApp: https://wa.me/" . COMPANY_WHATSAPP . "\n";
+    $text .= "\n--\nIsoko Agriconnect Ltd. Connecting Farmers to Markets\n" . ($signed ? '' : 'Phone: ' . COMPANY_PHONE . "\n$url\n") . "WhatsApp: https://wa.me/" . COMPANY_WHATSAPP . "\n";
 
     $body = '<h1 style="margin:0 0 18px;' . $font . ';font-size:25px;line-height:1.25;font-weight:700;color:#123f2c">' . $e($m['title']) . '</h1>';
     if (isset($m['hello'])) $body .= "<p style=\"$p\">Hello " . $e($m['hello']) . ',</p>';
@@ -47,9 +47,9 @@ function mail_design(array $m): array {
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f0f4ec"><tr><td align="center" style="padding:28px 12px">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border-collapse:separate;background:#ffffff;border-radius:18px;overflow:hidden">'
         . '<tr><td bgcolor="#123f2c" style="padding:20px 28px;border-bottom:5px solid #f5b400"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px"><img src="' . $e("$url/assets/email-logo.jpg") . '" width="52" height="52" alt="" style="display:block;border:0;border-radius:50%"></td>'
-        . "<td style=\"$font;font-size:19px;line-height:1.3;font-weight:700;color:#ffffff\">IsokoAgriconnect Ltd<br><span style=\"font-size:13px;font-weight:400;color:#cfdfd4\">Connecting Farmers to Markets</span></td></tr></table></td></tr>"
+        . "<td style=\"$font;font-size:19px;line-height:1.3;font-weight:700;color:#ffffff\">Isoko Agriconnect Ltd<br><span style=\"font-size:13px;font-weight:400;color:#cfdfd4\">Connecting Farmers to Markets</span></td></tr></table></td></tr>"
         . '<tr><td style="padding:32px 28px 30px">' . $body . '</td></tr>'
-        . "<tr><td bgcolor=\"#f7f9f4\" style=\"padding:20px 28px;border-top:1px solid #e1e7df;$font;font-size:13px;line-height:1.7;color:#59675e\"><strong style=\"color:#123f2c\">IsokoAgriconnect Ltd</strong><br>" . ($signed ? "Connecting Farmers to Markets &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a>" : "Call <a href=\"tel:" . str_replace(' ', '', COMPANY_PHONE) . "\" style=\"$a\">" . COMPANY_PHONE . "</a> &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a> &nbsp;|&nbsp; <a href=\"" . $e($url) . "\" style=\"$a\">" . $e($site) . '</a>') . '</td></tr>'
+        . "<tr><td bgcolor=\"#f7f9f4\" style=\"padding:20px 28px;border-top:1px solid #e1e7df;$font;font-size:13px;line-height:1.7;color:#59675e\"><strong style=\"color:#123f2c\">Isoko Agriconnect Ltd</strong><br>" . ($signed ? "Connecting Farmers to Markets &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a>" : "Call <a href=\"tel:" . str_replace(' ', '', COMPANY_PHONE) . "\" style=\"$a\">" . COMPANY_PHONE . "</a> &nbsp;|&nbsp; <a href=\"https://wa.me/" . COMPANY_WHATSAPP . "\" style=\"$a\">WhatsApp</a> &nbsp;|&nbsp; <a href=\"" . $e($url) . "\" style=\"$a\">" . $e($site) . '</a>') . '</td></tr>'
         . '</table></td></tr></table></body></html>';
     return ['text' => $text, 'html' => $html];
 }
@@ -63,7 +63,7 @@ function send_mail(string $to, string $subject, string|array $text, string $repl
     $domain = preg_replace('~^www\.~', '', (string) parse_url(site_url(), PHP_URL_HOST)) ?: 'localhost';
     $from = $smtp ? $user : "noreply@$domain";
     foreach ([$to, $from] as $a) if (!filter_var($a, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('The sender or receiver address is not valid.');
-    $head = ["From: IsokoAgriconnect <$from>", 'MIME-Version: 1.0'];
+    $head = ["From: Isoko Agriconnect Ltd <$from>", 'MIME-Version: 1.0'];
     if ($auto) $head[] = 'Auto-Submitted: auto-generated';
     if (filter_var($reply, FILTER_VALIDATE_EMAIL)) $head[] = "Reply-To: <$reply>";
     $subject = '=?UTF-8?B?' . base64_encode($subject) . '?='; $pack = fn($t) => chunk_split(base64_encode($t));

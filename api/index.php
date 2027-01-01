@@ -74,7 +74,7 @@ function will_confirm(string $mail): bool {
 function confirm_customer(string $mail, string $name, array $facts): void {
     $hello = preg_match("~^[\p{L}\p{M}' -]{1,60}$~u", $name) ? $name : 'there';
     post('confirmation email', $mail, 'We received your enquiry' . (isset($facts['Reference']) ? " ({$facts['Reference']})" : ''), mail_design(['title' => 'We received your enquiry', 'hello' => $hello,
-        'text' => "Thank you for contacting IsokoAgriconnect. Your enquiry reached us safely.\n\nOur team will read it and reply to this email address. If it is urgent, please call or send us a WhatsApp message.", 'facts' => $facts,
+        'text' => "Thank you for contacting Isoko Agriconnect Ltd. Your enquiry reached us safely.\n\nOur team will read it and reply to this email address. If it is urgent, please call or send us a WhatsApp message.", 'facts' => $facts,
         'button' => ['Chat with us on WhatsApp', 'https://wa.me/' . COMPANY_WHATSAPP], 'sign' => true, 'note' => 'If you did not contact us, you can ignore this email.']), setting('notification_email'));
 }
 
