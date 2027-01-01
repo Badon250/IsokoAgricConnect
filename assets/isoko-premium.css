@@ -443,3 +443,5 @@
 .isoko-premium .footer-social a:hover,.isoko-premium .footer-social a:focus-visible{background:var(--gold);border-color:var(--gold);color:#0c2c1f}
 /* Company name and slogan sit at mid-height beside the two taller link columns */
 @media(min-width:992px){.isoko-premium .footer .row>:first-child{align-self:center}}
+/* Keeps the five icons in one row in the narrower column */
+@media(min-width:992px) and (max-width:1199.98px){.isoko-premium .footer-social{gap:6px}.isoko-premium .footer-social a{width:38px;height:38px}}
