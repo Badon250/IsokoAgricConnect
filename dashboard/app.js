@@ -202,6 +202,53 @@ function wirePhoto(d) {
   up.onclick = () => choosePhoto(async f => { const save = $('[type=submit]', d); up.disabled = save.disabled = true; try { i.value = await sendPhoto(f); d.touch(); show(); } finally { up.disabled = save.disabled = false; } });
   $('[data-clear]', d).onclick = () => { i.value = ''; d.touch(); show(); }; show();
 }
+// Photos inside an article: press one to move it up or down or delete it, or drag it. The controls sit outside the text, so they are never saved with it.
+function photoTools(ed, d) {
+  const box = document.createElement('div'), line = document.createElement('div'); let img = null, drag = null, spot = null;
+  box.className = 'photo-tools'; line.className = 'photo-line'; box.hidden = line.hidden = true;
+  box.innerHTML = `<div role="toolbar" aria-label="Photo">${[['up', 'moveup', 'Move up'], ['down', 'movedown', 'Move down'], ['del', 'trash', 'Delete']].map(([k, i, l]) => `<button type="button" data-k="${k}" aria-label="${l}${k === 'del' ? ' photo' : ''}">${ico(i)}<span>${l}</span></button>`).join('')}</div>`;
+  ed.after(box, line); ed.parentNode.classList.add('has-photos');
+  const blank = n => !n.textContent.trim() && !(n.nodeType === 1 && (n.matches('img') || n.querySelector('img')));
+  const block = n => { while (n && n.parentNode !== ed) n = n.parentNode; return n; }; // the paragraph, list or heading a photo is in
+  const alone = b => b.nodeType === 1 && b.querySelectorAll('img').length === 1 && (b.matches('figure') || !b.textContent.trim());
+  const next = (b, way) => { let n = b; do n = n[way]; while (n && blank(n)); return n; }; // empty lines do not count as a step
+  // Puts the photo before `ref` (null = at the end). A photo that shares its paragraph with words is taken out of it first.
+  const put = (pic, ref) => { let b = block(pic); if (!alone(b)) { b = document.createElement('p'); b.append(pic); } if (b !== ref) ed.insertBefore(b, ref); d.touch(); pick(pic); pic.scrollIntoView({ block: 'nearest' }); };
+  const place = () => { if (!img || !ed.contains(img)) { img = null; box.hidden = true; return; } const a = img.getBoundingClientRect(), p = ed.parentNode.getBoundingClientRect(); Object.assign(box.style, { left: a.left - p.left + 'px', top: a.top - p.top + 'px', width: a.width + 'px', height: a.height + 'px' }); };
+  const pick = pic => {
+    img = pic; box.hidden = !pic; if (!pic) return; place();
+    const b = block(pic), own = alone(b), had = box.contains(document.activeElement);
+    $('[data-k=up]', box).disabled = own && !next(b, 'previousSibling'); $('[data-k=down]', box).disabled = own && !next(b, 'nextSibling');
+    if (had && !box.contains(document.activeElement)) $('button:enabled', box).focus();
+  };
+  const remove = async () => {
+    const pic = img; if (!pic || !await confirmBox('Delete this photo?', 'It will be taken out of the article when you save.', 'Delete', 'Keep it', true)) return;
+    const b = block(pic); alone(b) ? b.remove() : pic.remove(); if (!ed.firstChild) ed.innerHTML = '<p><br></p>'; d.touch(); pick(null); ed.focus({ preventScroll: true });
+  };
+  box.onmousedown = e => e.preventDefault();
+  box.onclick = e => {
+    const k = e.target.closest('button')?.dataset.k; if (!k || !img) return; if (k === 'del') return remove();
+    const b = block(img), own = alone(b);
+    if (k === 'up') put(img, own ? next(b, 'previousSibling') : b); else put(img, (own ? next(b, 'nextSibling') : b).nextSibling);
+  };
+  ed.addEventListener('click', e => pick(e.target.matches('img') ? e.target : null));
+  ed.addEventListener('keydown', e => { if (!img) return; if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); } else if (!['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) pick(null); });
+  ed.addEventListener('keyup', e => { if (!e.key.startsWith('Arrow')) return; const b = block(getSelection().anchorNode); if (b && alone(b)) pick($('img', b)); }); // reached with the arrow keys
+  ed.addEventListener('input', () => place());
+  ed.addEventListener('load', () => place(), true);
+  new ResizeObserver(() => place()).observe(ed);
+
+  ed.addEventListener('dragstart', e => { if (!e.target.matches?.('img')) return; drag = e.target; pick(null); e.dataTransfer.effectAllowed = 'move'; });
+  ed.addEventListener('dragover', e => {
+    if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const all = [...ed.childNodes].filter(n => !blank(n)), p = ed.parentNode.getBoundingClientRect();
+    const rect = n => { const r = document.createRange(); r.selectNode(n); return n.nodeType === 1 ? n.getBoundingClientRect() : r.getBoundingClientRect(); }; // the first line typed has no paragraph of its own
+    spot = all.find(n => rect(n).top + rect(n).height / 2 > e.clientY) || null; const y = spot ? rect(spot).top - 9 : rect(all[all.length - 1]).bottom + 7;
+    line.hidden = false; line.style.top = y - p.top + 'px';
+  });
+  ed.addEventListener('drop', e => { if (!drag) return; e.preventDefault(); const pic = drag; drag = null; line.hidden = true; put(pic, spot); });
+  ed.addEventListener('dragend', () => { drag = null; line.hidden = true; });
+}
 const saver = (r, x, done, extra) => ({ save: 'Save', done, said: x.id ? 'Saved.' : 'Added.', onSave: (v, d) => api('save', { ...v, ...(extra ? extra(d) : {}), id: x.id }, { r }), ...(x.id && { remove: 'It will also disappear from the website. This cannot be undone.', onRemove: () => api('delete', { id: x.id }, { r }) }) });
 const setStatus = (r, x, status) => api('status', { id: x.id, status }, { r });
 
@@ -226,9 +273,10 @@ const EDIT = {
     if (!write('articles')) return void drawer(x.title, facts({ Topic: TOPICS[x.category], Status: STATUS[x.status][0], Summary: x.excerpt, 'Photo caption': x.image_caption }) + `<div class="editor">${html}</div>`, { wide: 1 });
     const tool = (c, i, l) => `<button type="button" class="icon-btn" data-c="${c}" aria-label="${l}" title="${l}">${ico(i)}</button>`;
     const d = drawer(x.id ? 'Edit article' : 'Add article', photoField(x.image, 'Cover photo') + field('image_caption', 'Photo caption', x.image_caption, { max: 200, hint: 'Optional. Say what the photo shows, and who took it if it is not yours.' }) + field('title', 'Title', x.title, { need: 1 }) + pick('category', 'Topic', TOPICS, x.category) + field('excerpt', 'Short summary', x.excerpt, { area: 2, max: 1000, hint: 'One or two sentences shown on the article card.' }) +
-      `<div class="field"><span class="lab" id="ed-l">Article text</span><div class="bar" role="toolbar" aria-label="Text formatting">${tool('bold', 'bold', 'Bold')}${tool('italic', 'italic', 'Italic')}${tool('h2', 'heading', 'Heading')}${tool('insertUnorderedList', 'ul', 'Bulleted list')}${tool('insertOrderedList', 'ol', 'Numbered list')}${tool('blockquote', 'quote', 'Quote')}${tool('link', 'link', 'Link')}${tool('photo', 'photo', 'Add photo')}</div><div class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ed-l">${html}</div></div>` + statusPick('articles', x.status || 'draft') + (x.publish_at ? `<p class="hint">Publish date set earlier: ${when(x.publish_at)}</p>` : ''),
+      `<div class="field"><span class="lab" id="ed-l">Article text</span><div class="bar" role="toolbar" aria-label="Text formatting">${tool('bold', 'bold', 'Bold')}${tool('italic', 'italic', 'Italic')}${tool('h2', 'heading', 'Heading')}${tool('insertUnorderedList', 'ul', 'Bulleted list')}${tool('insertOrderedList', 'ol', 'Numbered list')}${tool('blockquote', 'quote', 'Quote')}${tool('link', 'link', 'Link')}${tool('photo', 'photo', 'Add photo')}</div><div class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ed-l">${html}</div><span class="hint">To move or delete a photo in the text, press it. On a computer you can also drag it to a new place.</span></div>` + statusPick('articles', x.status || 'draft') + (x.publish_at ? `<p class="hint">Publish date set earlier: ${when(x.publish_at)}</p>` : ''),
       { wide: 1, ...saver('articles', x, done, d => ({ content: $('.editor', d).textContent.trim() || $('.editor img', d) ? $('.editor', d).innerHTML : '' })) });
     wirePhoto(d); const ed = $('.editor', d), run = (c, v) => { ed.focus(); document.execCommand(c, false, v); d.touch(); }; document.execCommand('defaultParagraphSeparator', false, 'p');
+    photoTools(ed, d);
     ed.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
     $('.bar', d).onmousedown = e => e.preventDefault();
     $('.bar', d).onclick = e => {
