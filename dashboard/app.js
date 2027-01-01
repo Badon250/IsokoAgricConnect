@@ -249,7 +249,7 @@ const EDIT = {
   },
   partners(x, done) {
     if (!write('partners')) return void drawer(x.name, `<div class="field pic">${thumb(x.image, 'partners')}</div>` + facts({ Website: x.website, Status: STATUS[x.status][0] }));
-    const d = drawer(x.id ? 'Edit partner' : 'Add partner', photoField(x.image, 'Logo') + '<p class="hint">A PNG with a clear or white background looks best. Only use logos you have permission to show.</p>' + field('name', 'Partner name', x.name, { need: 1, max: 150 }) + field('website', 'Website', x.website, { max: 255, hint: 'Optional. Visitors who press the logo go there.' }) + field('sort_order', 'Order', x.sort_order ?? 0, { type: 'number', max: 3, hint: 'Lower numbers come first.' }) + statusPick('partners', x.status || 'published'), saver('partners', x, done));
+    const d = drawer(x.id ? 'Edit partner' : 'Add partner', photoField(x.image, 'Logo') + '<p class="hint">Any shape or size works. Empty space around the logo is removed on the website. Only use logos you have permission to show.</p>' + field('name', 'Partner name', x.name, { need: 1, max: 150 }) + field('website', 'Website', x.website, { max: 255, hint: 'Optional. Visitors who press the logo go there.' }) + field('sort_order', 'Order', x.sort_order ?? 0, { type: 'number', max: 3, hint: 'Lower numbers come first.' }) + statusPick('partners', x.status || 'published'), saver('partners', x, done));
     d.classList.add('logos'); wirePhoto(d);
   },
 };
