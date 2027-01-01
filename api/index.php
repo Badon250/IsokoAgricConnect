@@ -20,19 +20,56 @@ function visitor_log(string $action, ?string $type, ?int $id, string $details, i
     if (one('SELECT COUNT(*) FROM activity_logs WHERE action=? AND ip_address=? AND created_at>NOW()-INTERVAL 15 MINUTE', [$action, $ip]) > $limit) fail('Too many messages from this connection. Please wait 15 minutes or call us.', 429);
     log_it(null, $action, $type, $id, $details);
 }
+// Protects the enquiry forms from automatic sending. The page asks for a signed pass, and its browser must solve a small sum for it
+// (about a second of work, unseen by visitors) before the pass can send one enquiry. assets/public-forms.js does the other half.
+const PASS_MIN_AGE = 3; const PASS_MAX_AGE = 7200; const PASS_WORK = 16; // seconds, seconds, leading zero bits
+function pass_sign(string $part): string {
+    $key = setting('form_secret');
+    if ($key === '') { q("INSERT IGNORE INTO settings(setting_key,setting_value) VALUES('form_secret',?)", [bin2hex(random_bytes(32))]); $key = setting('form_secret'); }
+    return hash_hmac('sha256', $part, $key);
+}
+function new_pass(): string { $part = time() . '.' . bin2hex(random_bytes(16)); return $part . '.' . pass_sign($part); }
+function use_pass(array $in): void {
+    $pass = $in['pass'] ?? ''; $sum = $in['sum'] ?? ''; $again = 'Your enquiry was not sent. Please refresh the page and try again, or call us.';
+    // 409 tells the page to fetch a new pass and try once more by itself.
+    if (!is_string($pass) || !preg_match('~^((\d{10})\.([a-f0-9]{32}))\.([a-f0-9]{64})$~D', $pass, $m) || !hash_equals(pass_sign($m[1]), $m[4])) fail($again, 409);
+    $age = time() - (int) $m[2];
+    if ($age < PASS_MIN_AGE || $age > PASS_MAX_AGE) fail($again, 409);
+    if (!is_scalar($sum) || !preg_match('~^\d{1,10}$~D', (string) $sum) || hexdec(substr(hash('sha256', "$pass:$sum"), 0, 8)) >> (32 - PASS_WORK) !== 0) fail($again, 409);
+    if (random_int(1, 20) === 1) q('DELETE FROM form_passes WHERE created_at<NOW()-INTERVAL 1 DAY');
+    if (!q('INSERT IGNORE INTO form_passes(pass) VALUES(?)', [$m[3]])->rowCount()) fail($again, 409);
+}
+// Limits that still hold when a person, or a robot driving a real browser, gets a pass.
+function check_sender(string $mail, string $phone): void {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $sent = fn($time) => (int) one("SELECT COUNT(*) FROM activity_logs WHERE action IN('sent a message','sent an enquiry') AND ip_address=? AND created_at>NOW()-INTERVAL $time", [$ip]);
+    // Many phones can share one address, so these are generous for real people.
+    if ($sent('15 MINUTE') >= 8) fail('Too many messages from this connection. Please wait 15 minutes or call us.', 429);
+    if ($sent('1 DAY') >= 40) fail('Too many messages from this connection today. Please call us or use WhatsApp.', 429);
+    foreach (['email' => $mail, 'phone' => $phone] as $col => $v)
+        if (one("SELECT (SELECT COUNT(*) FROM enquiries WHERE $col=? AND created_at>NOW()-INTERVAL 1 DAY)+(SELECT COUNT(*) FROM messages WHERE $col=? AND created_at>NOW()-INTERVAL 1 DAY)", [$v, $v]) >= 6)
+            fail('We already have several messages from you today, and our team will reply. If it is urgent, please call us or use WhatsApp.', 429);
+}
+function links(string $v): int { return preg_match_all('~https?://|www\.~i', $v); }
 function post(string $event, string $to, string $subject, array $design, string $reply = ''): void {
     try { send_mail($to, $subject, $design, $reply); $ok = 'sent'; $why = null; }
     catch (RuntimeException $e) { $ok = 'failed'; $why = $e->getMessage(); error_log('Website email: ' . $why); log_it(null, "$event could not be sent", null, null, $why); }
     q("INSERT INTO notification_logs(channel,event_type,recipient,status,detail) VALUES('email',?,?,?,?)", [$event, $to, $ok, $why]);
 }
+const ALERTS_AN_HOUR = 30;
 function alert_team(string $subject, array $facts, string $reply, string $words = '', string $page = ''): void {
     if (setting('email_notifications_enabled') !== '1' || !($to = setting('notification_email'))) return;
+    // A flood must not fill the mailbox or use up its daily sending limit. Everything is still saved in the dashboard.
+    $recent = (int) one("SELECT COUNT(*) FROM notification_logs WHERE event_type='email alert' AND created_at>NOW()-INTERVAL 1 HOUR");
+    if ($recent > ALERTS_AN_HOUR) return;
+    if ($recent === ALERTS_AN_HOUR) { post('email alert', $to, 'Many enquiries are arriving', mail_design(['title' => 'Many enquiries are arriving', 'text' => 'More than ' . ALERTS_AN_HOUR . " alerts were sent in the last hour, so email alerts are paused for a while. This can be spam.\n\nNothing is lost: every new enquiry and message is still saved in your dashboard.", 'button' => ['Open the dashboard', site_url() . '/dashboard/']])); return; }
     post('email alert', $to, $subject, mail_design(['title' => $subject, 'text' => 'This just arrived from your website.', 'facts' => $facts, 'quote' => ['Message', $words],
         'button' => [$page === 'comments' ? 'Open the dashboard' : 'Reply in the dashboard', site_url() . "/dashboard/#$page"], 'note' => $page === 'comments' ? null : 'Replies sent from the dashboard are kept with the enquiry. If you reply to this email instead, it goes straight to the customer and is not kept there.']), $reply);
 }
 // Anyone can type any address into a form, so a confirmation repeats none of the visitor's own words, and one address gets at most three a day.
 function will_confirm(string $mail): bool {
-    return setting('customer_confirmation_enabled') === '1' && one("SELECT COUNT(*) FROM notification_logs WHERE event_type='confirmation email' AND recipient=? AND created_at>NOW()-INTERVAL 1 DAY", [$mail]) < 3;
+    return setting('customer_confirmation_enabled') === '1' && one("SELECT COUNT(*) FROM notification_logs WHERE event_type='confirmation email' AND recipient=? AND created_at>NOW()-INTERVAL 1 DAY", [$mail]) < 3
+        && one("SELECT COUNT(*) FROM notification_logs WHERE event_type='confirmation email' AND created_at>NOW()-INTERVAL 1 HOUR") < 30;
 }
 function confirm_customer(string $mail, string $name, array $facts): void {
     $hello = preg_match("~^[\p{L}\p{M}' -]{1,60}$~u", $name) ? $name : 'there';
@@ -73,32 +110,43 @@ function handle(): array {
             q('INSERT INTO article_comments(article_id,name,email,comment) VALUES(?,?,?,?)', [$x['id'], $name, $mail, $words]);
             $later = fn() => alert_team('New comment to approve', ['Article' => $x['title'], 'Name' => $name, 'Email' => $mail], $mail, $words, 'comments');
             return [];
+        case 'GET form_pass': return ['pass' => new_pass(), 'work' => PASS_WORK, 'wait' => PASS_MIN_AGE];
         case 'POST submit':
             $in = body(); $product = ($in['kind'] ?? '') === 'product_enquiry';
             if (!empty($in['website'])) return ['reference' => 'IAC'];
             $name = text($in, 'name', 'Name', 150, true); $mail = email($in); $phone = text($in, 'phone', 'Phone', 60, true);
             if (!preg_match('~^[+\d][\d\s()./-]{6,}$~', $phone)) fail('That phone number does not look right.');
+            if (links($name)) fail('Please write only your name in the name box.');
+            // One at a time, so many sent at the same moment cannot slip past the limits. The database frees this when the request ends.
+            if (!one("SELECT GET_LOCK(CONCAT('isoko-form-', LEFT(DATABASE(), 50)), 10)")) fail('The website is busy. Please try again in a moment.', 503);
             if (!$product) {
                 $subject = text($in, 'subject', 'Subject', 190); $words = text($in, 'message', 'Message', 5000, true);
-                visitor_log('sent a message', 'messages', null, $name, 20);
+                if (links($words) > 2) fail('Please use no more than two website links in your message.');
+                if (one('SELECT COUNT(*) FROM messages WHERE email=? AND message=? AND created_at>NOW()-INTERVAL 1 DAY', [$mail, $words])) fail('We already received this message, and our team will reply. You do not need to send it again.', 429);
+                check_sender($mail, $phone); use_pass($in); log_it(null, 'sent a message', 'messages', null, $name);
                 q('INSERT INTO messages(name,email,phone,subject,message) VALUES(?,?,?,?,?)', [$name, $mail, $phone, $subject ?: null, $words]);
                 $sure = will_confirm($mail);
                 $later = function () use ($name, $mail, $phone, $subject, $words, $sure) {
                     alert_team('New message from ' . $name, ['Name' => $name, 'Email' => $mail, 'Phone' => $phone, 'Subject' => $subject], $mail, $words, 'messages');
                     if ($sure) confirm_customer($mail, $name, []);
                 };
+                one("SELECT RELEASE_LOCK(CONCAT('isoko-form-', LEFT(DATABASE(), 50)))"); // before the slow emails
                 return ['confirming' => $sure];
             }
             $x = q("SELECT id,title,category FROM products WHERE id=? AND status='published'", [(int) ($in['product_id'] ?? 0)])->fetch() ?: fail('This product is no longer available.', 404);
             $amount = text($in, 'quantity', 'Quantity', 120, true); $place = text($in, 'address', 'Address', 1000, true); $words = text($in, 'message', 'Message', 5000);
+            if (links("$amount $place $words") > 2) fail('Please use no more than two website links in your enquiry.');
+            if (one('SELECT COUNT(*) FROM enquiries WHERE email=? AND product_id=? AND quantity=? AND created_at>NOW()-INTERVAL 1 HOUR', [$mail, $x['id'], $amount])) fail('We already received this enquiry, and our team will reply. You do not need to send it again.', 429);
+            check_sender($mail, $phone); use_pass($in);
             $ref = 'IAC-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
-            visitor_log('sent an enquiry', 'enquiries', null, "$name ($ref)", 20);
+            log_it(null, 'sent an enquiry', 'enquiries', null, "$name ($ref)");
             q('INSERT INTO enquiries(reference_no,product_id,product_name,category,name,email,phone,quantity,address,message) VALUES(?,?,?,?,?,?,?,?,?,?)', [$ref, $x['id'], $x['title'], $x['category'], $name, $mail, $phone, $amount, $place, $words ?: null]);
             $sure = will_confirm($mail);
             $later = function () use ($x, $ref, $amount, $name, $mail, $phone, $place, $words, $sure) {
                 alert_team('New enquiry: ' . $x['title'], ['Reference' => $ref, 'Product' => $x['title'], 'Quantity' => $amount, 'Name' => $name, 'Email' => $mail, 'Phone' => $phone, 'Address' => $place], $mail, $words, 'enquiries');
                 if ($sure) confirm_customer($mail, $name, ['Reference' => $ref, 'Product' => $x['title']]);
             };
+            one("SELECT RELEASE_LOCK(CONCAT('isoko-form-', LEFT(DATABASE(), 50)))");
             return ['reference' => $ref, 'confirming' => $sure];
         case 'POST track':
             $in = body(); $key = $in['visitor_key'] ?? '';
