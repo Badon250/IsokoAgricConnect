@@ -1,13 +1,7 @@
-/* Main menu: a rounded bar that floats over the top of the page.
-   Under 1200px it is a panel opened by the menu button, from 1200px the links are in the bar. */
-.isoko-premium{--bar:70px;--nav-gap:16px;--nav-space:calc(var(--bar) + var(--nav-gap))}
-.site-nav{position:sticky;top:12px;z-index:1030;height:var(--bar);margin:var(--nav-gap) 0 calc(0px - var(--nav-space));pointer-events:none}
-.site-nav-bar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;width:calc(100% - 32px);max-width:1260px;height:var(--bar);padding:0 12px 0 20px;background:#fff;border-radius:22px;box-shadow:0 10px 30px #0c2c1f2e;pointer-events:auto;transition:box-shadow .3s}
-.site-nav.is-stuck .site-nav-bar{box-shadow:0 12px 34px #0c2c1f40,0 0 0 1px var(--line)}
-/* The page starts behind the bar, so the first section gets that much more room at the top. */
-.isoko-premium .hero-partnership{min-height:min(770px,calc(100vh - 36px));padding-top:calc(72px + var(--nav-space) - 12px)}
-.isoko-premium .page-hero{padding-top:var(--nav-space)}
-.isoko-premium section[id]{scroll-margin-top:calc(var(--bar) + 12px)}
+/* Main menu. Under 1200px it is a panel opened by the menu button, from 1200px it is a bar. */
+.site-nav{--bar:72px;position:sticky;top:0;z-index:1030;background:#fff;border-bottom:1px solid var(--line);transition:box-shadow .3s}
+.site-nav.is-stuck{box-shadow:0 8px 26px #123f2c1f}
+.site-nav-bar{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:var(--bar)}
 .site-nav-brand{display:inline-flex;align-items:center;gap:10px;flex:none;color:var(--green);font:800 1.1rem/1.15 Manrope,sans-serif;letter-spacing:-.04em;white-space:nowrap}
 .site-nav-brand img{width:46px;height:46px;object-fit:contain}
 .site-nav ul{list-style:none;margin:0;padding:0}
@@ -22,39 +16,34 @@
 .site-nav-card span span{display:block;margin-top:2px;font-size:.84rem;line-height:1.35;color:var(--muted)}
 .site-nav-all{display:flex;align-items:center;gap:8px;padding:12px 10px;font-weight:600;font-size:.92rem;color:var(--green2)}
 .site-nav-all:hover{text-decoration:underline;text-underline-offset:4px}
-.site-nav .site-nav-cta{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:46px;padding:0 20px;border-radius:14px;font-size:.95rem;white-space:nowrap}
+.site-nav .site-nav-cta{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:46px;padding:0 20px;border-radius:12px;font-size:.95rem;white-space:nowrap}
 
 @media(min-width:1200px){
  .site-nav-toggle,.site-nav-contact{display:none}
  .site-nav-panel{display:flex;flex:1;align-items:center;justify-content:space-between;gap:16px}
  .site-nav-list{display:flex;margin-inline:auto!important}
  .site-nav-item{position:relative}
- .site-nav-link{height:44px;padding:0 13px;border-radius:13px;transition:color .2s,background-color .2s}
- .site-nav-link:hover,.site-nav-link[aria-expanded=true],.site-nav-link.is-current{background:#eef5e8}
- .site-nav-link:focus-visible{outline-offset:0!important}
- .site-nav-menu{position:absolute;top:calc(100% + 22px);left:50%;width:650px;padding:12px;background:#fff;border-radius:22px;box-shadow:0 24px 48px #123f2c26;visibility:hidden;opacity:0;transform:translate(-50%,-8px);transition:opacity .18s,transform .18s,visibility .18s}
- .site-nav-menu::before{content:"";position:absolute;inset:-24px 0 100%} /* keeps the menu open while the mouse crosses the gap */
+ .site-nav-link{position:relative;height:var(--bar);padding:0 10px}
+ .site-nav-link::after{content:"";position:absolute;inset:auto 10px -1px;height:3px;border-radius:3px 3px 0 0;background:var(--gold);transform:scaleX(0);transition:transform .25s}
+ .site-nav-link:hover::after,.site-nav-link[aria-expanded=true]::after,.site-nav-link.is-current::after{transform:scaleX(1)}
+ .site-nav-link:focus-visible{outline-offset:-6px!important}
+ .site-nav-menu{position:absolute;top:100%;left:50%;width:650px;padding:12px;background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;box-shadow:0 24px 48px #123f2c26;visibility:hidden;opacity:0;transform:translate(-50%,-8px);transition:opacity .18s,transform .18s,visibility .18s}
  .is-open>.site-nav-menu{visibility:visible;opacity:1;transform:translate(-50%,0)}
  .site-nav-menu ul{display:grid;grid-template-columns:1fr 1fr;gap:4px}
  .site-nav-all{margin-top:8px;border-top:1px solid var(--line)}
 }
-@media(min-width:1200px) and (max-width:1399.98px){.site-nav-link{padding:0 10px;font-size:.92rem}}
+@media(min-width:1200px) and (max-width:1399.98px){.site-nav-link{padding:0 8px;font-size:.92rem}.site-nav-link::after{inset-inline:8px}}
 
 @media(max-width:1199.98px){
- .isoko-premium{--bar:64px;--nav-gap:12px}
- .site-nav{top:10px}
- .site-nav-bar{width:calc(100% - 24px);padding:0 8px 0 14px;border-radius:20px}
- .isoko-premium .hero-partnership{min-height:0;padding-top:calc(44px + var(--nav-space))}
- .site-nav::before{content:"";position:fixed;inset:0;background:#0c2c1f99;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
- .site-nav.is-open::before{opacity:1;visibility:visible;pointer-events:auto}
- .site-nav-toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:14px;background:#eef5e8;color:var(--green)}
+ .site-nav{--bar:68px}
+ .site-nav-toggle{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:12px;background:#eef5e8;color:var(--green)}
  .site-nav-toggle span,.site-nav-toggle span::before,.site-nav-toggle span::after{display:block;width:22px;height:2px;border-radius:2px;background:currentColor;transition:transform .25s,background-color .15s}
  .site-nav-toggle span::before,.site-nav-toggle span::after{content:""}
  .site-nav-toggle span::before{transform:translateY(-7px)}.site-nav-toggle span::after{transform:translateY(5px)}
  .site-nav-toggle[aria-expanded=true] span{background:transparent}
  .site-nav-toggle[aria-expanded=true] span::before{background:var(--green);transform:rotate(45deg)}
  .site-nav-toggle[aria-expanded=true] span::after{background:var(--green);transform:translateY(-2px) rotate(-45deg)}
- .site-nav-panel{position:absolute;inset:calc(100% + 8px) 0 auto;max-height:calc(100vh - var(--bar) - 68px);max-height:calc(100dvh - var(--bar) - 68px);overflow-y:auto;overscroll-behavior:contain;padding:6px 20px 20px;background:#fff;border-radius:20px;box-shadow:0 24px 48px #0c2c1f40;visibility:hidden;opacity:0;transform:translateY(-10px);transition:opacity .2s,transform .2s,visibility .2s}
+ .site-nav-panel{position:absolute;inset:100% 0 auto;height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));overflow-y:auto;overscroll-behavior:contain;padding:8px max(20px,calc((100% - 680px)/2)) 72px;background:#fff;visibility:hidden;opacity:0;transform:translateY(-10px);transition:opacity .2s,transform .2s,visibility .2s}
  .site-nav.is-open .site-nav-panel{visibility:visible;opacity:1;transform:none}
  .site-nav-item{border-bottom:1px solid var(--line)}
  .site-nav-link{width:100%;min-height:56px;justify-content:space-between;font-size:1.08rem;font-weight:600}
@@ -64,15 +53,10 @@
  .is-open>.site-nav-menu{grid-template-rows:1fr;visibility:visible}
  .site-nav-menu>div{overflow:hidden;min-height:0;margin-inline:-10px}
  .site-nav-all{padding-bottom:18px}
- .site-nav .site-nav-cta{width:100%;min-height:54px;margin-top:20px;font-size:1.02rem}
+ .site-nav .site-nav-cta{width:100%;min-height:54px;margin-top:24px;font-size:1.02rem}
  .site-nav-contact{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
  .site-nav-contact a{display:grid;place-items:center;min-height:50px;border:1px solid #c6d5c8;border-radius:12px;font-weight:600;color:var(--green)}
  .has-open-menu{overflow:hidden}
  .has-open-menu .wa-float{display:none}
-}
-/* Under 768px the photo on inner pages comes first, so the bar floats on the photo. */
-@media(max-width:767.98px){
- .isoko-premium .hero.page-hero{padding-top:0}
- .isoko-premium .page-hero .hero-photo{height:280px}
 }
 @media(prefers-reduced-motion:reduce){.site-nav,.site-nav *,.site-nav *::before,.site-nav *::after{transition:none!important}}

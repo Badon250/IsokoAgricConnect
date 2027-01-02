@@ -33,7 +33,7 @@
   });
 
   nav.addEventListener('click', e => { if (e.target.closest('a')) { panel(false); only(null); } });
-  document.addEventListener('click', e => { if (e.target === nav || !nav.contains(e.target)) { only(null); if (nav.classList.contains('is-open')) panel(false); } });
+  document.addEventListener('click', e => { if (!nav.contains(e.target)) { only(null); if (nav.classList.contains('is-open')) panel(false); } });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     const open = groups.find(g => g.classList.contains('is-open'));
