@@ -52,5 +52,6 @@
     };
     requestAnimationFrame(step);
   }
+  addEventListener('scroll', () => document.querySelector('.isoko-navbar')?.classList.toggle('is-stuck', scrollY > 40), { passive: true });
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', window.isokoMotion) : window.isokoMotion();
 })();
