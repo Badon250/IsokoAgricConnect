@@ -16,10 +16,10 @@ return [
 
     // Mailbox that sends customer replies, alerts and the "Forgot your password?" emails.
     // Use a mailbox on the website's own domain, such as info@isokoagriconnect.com. Its SPF, DKIM and DMARC records must be set, or emails land in spam.
-    // Server: mail.privateemail.com for Namecheap Private Email, smtp.hostinger.com for Hostinger Email,
+    // Server: smtp.hostinger.com for Hostinger Email, which the domain's records are set for. mail.privateemail.com for Namecheap Private Email,
     // smtp.gmail.com for Gmail (with a Google App Password, 16 letters, no spaces).
     // While the two values in CAPITALS are still placeholders, the website tries the server's own mail instead, which often lands in spam.
-    'smtp_host' => 'mail.privateemail.com',
+    'smtp_host' => 'smtp.hostinger.com',
     'smtp_port' => 465,
     'smtp_user' => 'PUT_EMAIL_ADDRESS_HERE',
     'smtp_pass' => 'PUT_EMAIL_APP_PASSWORD_HERE',
