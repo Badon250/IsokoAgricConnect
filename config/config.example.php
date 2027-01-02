@@ -14,10 +14,12 @@ return [
     // The address of the website, without a slash at the end. XAMPP: for example http://localhost/isoko
     'base_url' => 'https://isokoagriconnect.com',
 
-    // Mailbox that sends alerts and the "Forgot your password?" emails.
-    // Use a Google App Password (16 letters, no spaces), not your normal Gmail password.
-    // While these two values are still placeholders, the website tries the server's own mail instead.
-    'smtp_host' => 'smtp.gmail.com',
+    // Mailbox that sends customer replies, alerts and the "Forgot your password?" emails.
+    // Use a mailbox on the website's own domain, such as info@isokoagriconnect.com. Its SPF, DKIM and DMARC records must be set, or emails land in spam.
+    // Server: mail.privateemail.com for Namecheap Private Email, smtp.hostinger.com for Hostinger Email,
+    // smtp.gmail.com for Gmail (with a Google App Password, 16 letters, no spaces).
+    // While the two values in CAPITALS are still placeholders, the website tries the server's own mail instead, which often lands in spam.
+    'smtp_host' => 'mail.privateemail.com',
     'smtp_port' => 465,
     'smtp_user' => 'PUT_EMAIL_ADDRESS_HERE',
     'smtp_pass' => 'PUT_EMAIL_APP_PASSWORD_HERE',
