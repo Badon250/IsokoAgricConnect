@@ -93,10 +93,11 @@ function save_item(string $r, array $in, array $me): int {
 function reply(string $r, array $in, array $me): array {
     if (!in_array($r, ['enquiries', 'messages'], true)) fail('This cannot be answered by email.');
     $x = existing($r, $in['id'] ?? 0); $words = text($in, 'body', 'Reply', 5000, true); $e = $r === 'enquiries';
-    $about = $e ? ($x['product_name'] ?: 'your enquiry') . " ({$x['reference_no']})" : ($x['subject'] ?: 'your message');
+    // No "Re:" here. The customer wrote on the website, not by email, and spam filters punish a "Re:" that answers no email.
+    $about = $e ? 'Your enquiry' . ($x['product_name'] ? " about {$x['product_name']}" : '') . " ({$x['reference_no']})" : 'Your message to Isoko Agriconnect' . ($x['subject'] ? ": {$x['subject']}" : '');
     $facts = $e ? ['Reference' => $x['reference_no'], 'Product' => $x['product_name'], 'Quantity' => $x['quantity']] : ['Subject' => $x['subject']];
     try {
-        send_mail($x['email'], preg_replace('~\s+~', ' ', 'Re: ' . $about), mail_design(['title' => 'Our reply to your enquiry', 'hello' => $x['name'], 'text' => $words, 'sign' => true, 'facts' => $facts, 'quote' => ['You wrote', $x['message']],
+        send_mail($x['email'], $about, mail_design(['title' => 'Our reply to your enquiry', 'hello' => $x['name'], 'text' => $words, 'sign' => true, 'facts' => $facts, 'quote' => ['You wrote', $x['message']],
             'note' => 'You can answer by replying to this email.']), setting('notification_email'), false);
     } catch (RuntimeException $err) { log_it((int) $me['id'], 'reply could not be sent', $r, (int) $x['id'], $err->getMessage()); fail('The reply was not sent. ' . $err->getMessage() . ' Your words are still here, so you can try again.', 502); }
     q('INSERT INTO replies(kind,item_id,admin_name,body) VALUES(?,?,?,?)', [$r, $x['id'], $me['name'], $words]);

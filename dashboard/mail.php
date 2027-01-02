@@ -66,12 +66,15 @@ function send_mail(string $to, string $subject, string|array $text, string $repl
     $head = ["From: Isoko Agriconnect Ltd <$from>", 'MIME-Version: 1.0'];
     if ($auto) $head[] = 'Auto-Submitted: auto-generated';
     if (filter_var($reply, FILTER_VALIDATE_EMAIL)) $head[] = "Reply-To: <$reply>";
-    $subject = '=?UTF-8?B?' . base64_encode($subject) . '?='; $pack = fn($t) => chunk_split(base64_encode($t));
+    // Spam filters distrust text they cannot read directly, so plain subjects stay plain and the body is quoted-printable, not base64.
+    $subject = trim((string) preg_replace('~[\s\x00-\x1f\x7f]+~', ' ', $subject));
+    if (preg_match('~[^\x20-\x7e]|=\?~', $subject)) $subject = implode("\r\n ", array_map(fn($part) => '=?UTF-8?B?' . base64_encode($part) . '?=', mb_str_split($subject, 10, 'UTF-8')));
+    $pack = fn($t) => quoted_printable_encode((string) preg_replace('~\r\n|\r|\n~', "\r\n", $t));
     if (is_array($text)) {
         $mark = 'isoko-' . bin2hex(random_bytes(12)); $head[] = "Content-Type: multipart/alternative; boundary=\"$mark\""; $body = '';
-        foreach (['plain' => $text['text'], 'html' => $text['html']] as $type => $t) $body .= "--$mark\r\nContent-Type: text/$type; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $pack($t) . "\r\n";
+        foreach (['plain' => $text['text'], 'html' => $text['html']] as $type => $t) $body .= "--$mark\r\nContent-Type: text/$type; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . $pack($t) . "\r\n";
         $body .= "--$mark--\r\n";
-    } else { array_push($head, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64'); $body = $pack($text); }
+    } else { array_push($head, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: quoted-printable'); $body = $pack($text); }
     if (!$smtp) {
         if (!@mail($to, $subject, $body, implode("\r\n", $head), '-f' . $from)) throw new RuntimeException('The server did not accept the email. Add a mailbox in the private settings file.');
         return;
@@ -96,7 +99,8 @@ function send_mail(string $to, string $subject, string|array $text, string $repl
         $say(base64_encode($pass), 235, 'The mailbox address or password is wrong.');
         $say("MAIL FROM:<$from>", 250, 'The sender was refused.'); $say("RCPT TO:<$to>", 250, 'The receiver was refused.'); $say('DATA', 354, 'The message was refused.');
         $head = [...$head, "To: <$to>", "Subject: $subject", 'Date: ' . date('r'), 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$domain>"];
-        $say(implode("\r\n", $head) . "\r\n\r\n" . $body . '.', 250, 'The message was refused.');
+        $body = preg_replace('~^\.~m', '..', rtrim($body, "\r\n")); // a line that starts with a dot would end the message early
+        $say(implode("\r\n", $head) . "\r\n\r\n" . $body . "\r\n.", 250, 'The message was refused.');
         fwrite($s, "QUIT\r\n");
     } finally { fclose($s); }
 }
